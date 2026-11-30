@@ -139,16 +139,23 @@ void Knob::paint(juce::Graphics &g)
     auto cc = knobCentre();
     if (off) g.beginTransparencyLayer(0.45f);
     g.drawImage(img, juce::Rectangle<float>(cc.x - size * 0.5f, cc.y - size * 0.5f, size, size));
-    /* the pointer: a line engraved in the top, filled black (white on the black knobs), from near the middle to the
-       chamfer */
+    /* the pointer, as on the Kyra: a black line printed on the top from the rim inwards, and on down the wall where it
+       turns toward the eye (white on the black knobs) */
     if (!off) {
         float R = diameter * 0.5f;
         float a = (-0.75f + 1.5f * norm()) * PI;
         float sx = std::sin(a), syy = -std::cos(a);
-        g.setColour(black ? Colour(0x60000000) : Colour(0x40ffffff));
-        g.drawLine(cc.x + sx * R * 0.42f + 0.5f, cc.y + syy * R * 0.42f + 0.7f, cc.x + sx * R * 0.9f + 0.5f, cc.y + syy * R * 0.9f + 0.7f, 2.6f);
-        g.setColour(black ? Colour(0xffeeeae2).withAlpha((seed % 5u) == 0 ? 0.8f : 0.95f) : Colour(0xff111214));
-        g.drawLine(cc.x + sx * R * 0.42f, cc.y + syy * R * 0.42f, cc.x + sx * R * 0.9f, cc.y + syy * R * 0.9f, 2.4f);
+        const float w = juce::jmax(2.0f, diameter * 0.032f);
+        Colour ink = black ? Colour(0xffe9e6df).withAlpha((seed % 5u) == 0 ? 0.82f : 0.94f) : Colour(0xff121314).withAlpha(0.92f);
+        g.setColour(ink);
+        g.drawLine(cc.x + sx * R * 0.5f, cc.y + syy * R * 0.5f, cc.x + sx * R * 0.96f, cc.y + syy * R * 0.96f, w);
+        if (syy > 0.15f) {
+            /* (on the wall: straight down from the rim, as far as the wall shows there) */
+            float px = cc.x + sx * R * 0.985f, py = cc.y + syy * R * 0.985f;
+            float wall = diameter * 0.19f * juce::jlimit(0.0f, 1.0f, (syy - 0.15f) / 0.5f);
+            g.setColour(ink.withMultipliedAlpha(0.85f));
+            g.drawLine(px, py, px, py + wall, w * 0.9f);
+        }
     }
     if (off) g.endTransparencyLayer();
 }

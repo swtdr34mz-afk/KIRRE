@@ -583,7 +583,7 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
             bool major = q == 0 || q == n - 1 || (d.centre && n == 21 && q == 10);
             float r0 = d.r + 1.0f, r1 = d.r + (major ? 11.0f : 7.0f);
             float sx = std::sin(a), sy = -std::cos(a);
-            g.setColour(SCALE); g.drawLine(d.c.x + sx * r0, d.c.y + sy * r0, d.c.x + sx * r1, d.c.y + sy * r1, major ? 2.0f : 1.3f);
+            g.setColour(SCALE.withAlpha(major ? 0.85f : 0.55f)); g.drawLine(d.c.x + sx * r0, d.c.y + sy * r0, d.c.x + sx * r1, d.c.y + sy * r1, major ? 1.8f : 1.1f);
         }
     }
     /* the print: white ink on the lacquer, a hair of shadow */
