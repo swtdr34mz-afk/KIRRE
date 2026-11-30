@@ -443,9 +443,11 @@ Image knob(float d, juce::uint32 seed, float scale)
    chamfered and catching the window's light up on the left; the long soft shadow down and to the right. Each one a
    little different: a shade lighter or warmer, the blasting finer or coarser, now and then a scuff or a fleck. The
    pointer (a black line, white on the black ones) is drawn as it turns. */
-Image krKnob(float d, juce::uint32 seed, float scale, bool black)
+Image krKnob(float d, juce::uint32 seed, float scale, bool black, float wear)
 {
-    juce::uint64 key = (7ull << 60) ^ ((juce::uint64)(int)(scale * 4) << 52) ^ ((juce::uint64)(int)(d * 10) << 32) ^ seed ^ (black ? 0x5u << 28 : 0u);
+    wear = juce::jlimit(0.0f, 1.0f, wear);
+    juce::uint64 key = (7ull << 60) ^ ((juce::uint64)(int)(scale * 4) << 52) ^ ((juce::uint64)(int)(d * 10) << 32) ^ seed ^ (black ? 0x5u << 28 : 0u)
+                     ^ ((juce::uint64)(int)(wear * 20.0f) << 40);
     auto it = cache().find(key);
     if (it != cache().end()) return it->second;
     Rng rn(seed);
@@ -474,6 +476,8 @@ Image krKnob(float d, juce::uint32 seed, float scale, bool black)
     const float warm = rn.next() * 0.012f;
     const float edge = juce::jmax(2.2f, d * 0.075f);
     const juce::uint32 ns = seed * 13u + 7u;
+    /* where the fingers take it: thumb and forefinger at opposite sides of the rim (each knob its own way) */
+    const float grip = rn.next() * 2.0f * PI;
     const int SS = 3;
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::readWrite);
     for (int yy = 0; yy < IW; yy++)
@@ -483,7 +487,16 @@ Image krKnob(float d, juce::uint32 seed, float scale, bool black)
                 for (int sx = 0; sx < SS; sx++) {
                     float x = ((float)xx + ((float)sx + 0.5f) / SS) / scale - c, y = ((float)yy + ((float)sy + 0.5f) / SS) / scale - c;
                     float r = std::sqrt(x * x + y * y);
-                    V3 n; float albedo = base;
+                    V3 n; float albedo = base, polish = 0.0f;
+                    if (wear > 0.0f && r <= R) {
+                        /* touched: near the rim, at the fingers, the blasting worn smoother and a little darker (skin) */
+                        float ang = std::atan2(y, x);
+                        float f1 = std::cos(ang - grip), f2 = std::cos(ang - grip - PI);
+                        float at = std::max(std::pow(std::max(0.0f, f1), 6.0f), std::pow(std::max(0.0f, f2), 6.0f));
+                        float rimness = smooth(R * 0.45f, R * 0.95f, r);
+                        polish = wear * (0.35f * rimness + 0.65f * rimness * at) * (0.7f + 0.3f * vnoise(x * 0.5f, y * 0.5f, ns + 9));
+                        albedo *= 1.0f - 0.07f * polish;
+                    }
                     if (r <= R) {
                         /* the top; its edge rolls over (a quarter round) */
                         float e = r - (R - edge);
@@ -502,8 +515,9 @@ Image krKnob(float d, juce::uint32 seed, float scale, bool black)
                     float nh = std::max(0.0f, dot3(n, H));
                     /* matt: a broad sheen only (black: a little more, it is smoother) */
                     float spec = black ? 0.16f * std::pow(nh, 24.0f) + 0.05f * std::pow(nh, 4.0f) : 0.09f * std::pow(nh, 10.0f) + 0.03f * std::pow(nh, 60.0f);
+                    spec += polish * (black ? 0.35f : 0.28f) * std::pow(nh, 18.0f);      /* (worn smooth: it shines a little there) */
                     /* the blasting: fine grain, a few slightly darker specks */
-                    float grain = (hf(hash2((int)std::floor(x * 3.0f * scale), (int)std::floor(y * 3.0f * scale), ns)) - 0.5f) * (black ? 0.025f : 0.045f)
+                    float grain = (1.0f - 0.7f * polish) * (hf(hash2((int)std::floor(x * 3.0f * scale), (int)std::floor(y * 3.0f * scale), ns)) - 0.5f) * (black ? 0.025f : 0.045f)
                                 + (vnoise(x * 0.35f, y * 0.35f, ns + 2) - 0.5f) * (black ? 0.008f : 0.012f);
                     float amb = black ? 0.55f : 0.42f;
                     /* (the lamp falls off across the top: a gentle gradient, no line) */
@@ -521,10 +535,43 @@ Image krKnob(float d, juce::uint32 seed, float scale, bool black)
             auto mix = [&](float m, float p) { return oa > 0 ? (m * cov + p * pa * (1.0f - cov)) / oa : 0.0f; };
             bd.setPixelColour(xx, yy, Colour::fromFloatRGBA(mix(mr, pr), mix(mg, pg), mix(mb, pb), oa));
         }
-    /* use: a scuff on some, a fleck of dust, grime where the top meets the chamfer */
+    /* ten years: nicks in the rim where it was knocked, fine scuffs on the top, dust on the ones nobody turns (on the
+       top and gathered round the foot), grime at the foot of the busy ones */
     {
         juce::Graphics g(img);
         g.addTransform(juce::AffineTransform::scale(scale));
+        const float dust = (1.0f - wear) * (1.0f - wear);
+        const int nicks = (int)(wear * 4.0f + rn.next() * 1.5f);
+        for (int q = 0; q < nicks; q++) {
+            float a = -2.6f + rn.next() * 3.2f, len = 0.15f + rn.next() * 0.25f;
+            juce::Path arc; arc.addCentredArc(c, c, R - 0.8f, R - 0.8f, 0, a, a + len, true);
+            g.setColour(black ? Colour(0x50ffffff) : Colour(0x70ffffff)); g.strokePath(arc, juce::PathStrokeType(0.9f));
+            g.setColour(Colour(0x40000000)); g.strokePath(arc, juce::PathStrokeType(0.5f), juce::AffineTransform::translation(0.4f, 0.6f));
+        }
+        for (int q = 0; q < (int)(wear * 7.0f); q++) {
+            float a = rn.next() * 2 * PI, dd = R * (0.2f + 0.6f * rn.next()), l = 1.5f + rn.next() * 4.0f, b = a + 1.4f + rn.bi() * 0.3f;
+            g.setColour(black ? Colour(0x22ffffff) : Colour(0x1c000000));
+            g.drawLine(c + std::cos(a) * dd, c + std::sin(a) * dd, c + std::cos(a) * dd + std::cos(b) * l, c + std::sin(a) * dd + std::sin(b) * l, 0.35f);
+        }
+        for (int q = 0; q < (int)(2.0f + dust * 46.0f); q++) {
+            float rr = std::sqrt(rn.next()) * R * 0.92f, a = rn.next() * 2 * PI, sz = 0.35f + rn.next() * rn.next() * 1.1f;
+            g.setColour(Colour::greyLevel(0.78f + 0.15f * rn.next()).withAlpha(0.35f + 0.4f * rn.next()));
+            g.fillEllipse(c + std::cos(a) * rr, c + std::sin(a) * rr, sz, sz * 0.8f);
+        }
+        if (dust > 0.4f && rn.next() > 0.4f) {
+            /* a fibre of lint across its top */
+            float a = rn.next() * 2 * PI, dd = R * rn.next() * 0.5f;
+            juce::Path p; float x0 = c + std::cos(a) * dd, y0 = c + std::sin(a) * dd;
+            p.startNewSubPath(x0, y0); p.quadraticTo(x0 + 3 + rn.bi() * 2, y0 + rn.bi() * 3, x0 + 5 + rn.bi() * 3, y0 + rn.bi() * 4);
+            g.setColour(Colour(0x60d8d4cc)); g.strokePath(p, juce::PathStrokeType(0.25f));
+        }
+        /* round its foot, on the panel: dust (still ones) or grime (busy ones) where it meets the surface */
+        for (int q = 0; q < 40; q++) {
+            float a = 0.3f + rn.next() * 2.6f, rr = R + 0.5f + rn.next() * 2.5f;
+            float gx = c + std::cos(a) * rr, gy = c + side + std::sin(a) * rr;
+            if (rn.next() < dust) { g.setColour(Colour::greyLevel(0.7f).withAlpha(0.25f + 0.3f * rn.next())); g.fillEllipse(gx, gy, 0.8f, 0.7f); }
+            else if (rn.next() < wear) { g.setColour(Colour(0xff1e1a14).withAlpha(0.18f + 0.15f * rn.next())); g.fillEllipse(gx, gy, 1.1f, 0.8f); }
+        }
         if (rn.next() > 0.55f) {
             float a = rn.next() * 2 * PI, dd = R * (0.3f + 0.45f * rn.next()), l = 2.5f + rn.next() * 5.0f;
             g.setColour(Colour(black ? 0x38ffffff : 0x40000000));
@@ -844,7 +891,7 @@ void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, b
 
 /* the JP's keys: a rectangular rubber cap (its colours given), in a dark slot cut into the panel; each a shade different, the
    most pressed ones polished at the middle, a speck of dust on some; pressed, it sinks and its shadow goes */
-void krKey(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 seed, Colour topC, Colour bottomC)
+void krKey(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 seed, Colour topC, Colour bottomC, float wear)
 {
     /* as on the Kyra: a square, matt black key with crisp, slightly rounded edges, standing a little proud of the panel
        in a narrow gap; its top flat, the edge toward the lamp a hair lighter; pressed, it sinks and its shadow goes */
@@ -872,8 +919,24 @@ void krKey(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 
     g.setColour(Colour(0x40ffffff)); g.drawLine(top.getX() + rad, top.getY() + 0.5f, top.getRight() - rad, top.getY() + 0.5f, 0.8f);
     g.setColour(Colour(0x26ffffff)); g.drawLine(top.getX() + 0.5f, top.getY() + rad, top.getX() + 0.5f, top.getBottom() - rad, 0.7f);
     g.setColour(Colour(0x70000000)); g.drawRoundedRectangle(k, rad, 0.8f);
-    if (rn.next() > 0.65f) { g.setColour(Colour(0x80e8e4dc)); g.fillEllipse(top.getX() + 5.0f + rn.next() * (top.getWidth() - 10.0f), top.getY() + 4.0f + rn.next() * (top.getHeight() - 8.0f), 0.9f, 0.7f); }
-    if (rn.next() > 0.6f) { g.setColour(Colour(0x0affffff)); g.fillRect(top.reduced(top.getWidth() * 0.3f, top.getHeight() * 0.3f)); }   /* (a thumb's polish) */
+    /* ten years: the busy keys polished in the middle where the finger lands (a soft sheen), their edges rubbed; the
+       still ones dusty, dust in their gap */
+    if (wear > 0.05f) {
+        auto pc = top.getCentre().translated(rn.bi() * 3.0f, rn.bi() * 2.0f);
+        juce::ColourGradient pol(Colour(0xffffffff).withAlpha(0.11f * wear), pc.x, pc.y, Colour(0x00ffffff), pc.x + top.getWidth() * 0.4f, pc.y, true);
+        g.setGradientFill(pol); g.fillEllipse(pc.x - top.getWidth() * 0.4f, pc.y - top.getHeight() * 0.38f, top.getWidth() * 0.8f, top.getHeight() * 0.76f);
+        g.setColour(Colour(0xffffffff).withAlpha(0.12f * wear)); g.drawLine(top.getX() + rad, top.getY() + 1.0f, top.getRight() - rad, top.getY() + 1.0f, 0.6f);
+    }
+    const float dust = (1.0f - wear) * (1.0f - wear);
+    for (int q = 0; q < (int)(1.0f + dust * 14.0f); q++) {
+        g.setColour(Colour::greyLevel(0.75f + 0.15f * rn.next()).withAlpha(0.3f + 0.4f * rn.next()));
+        g.fillEllipse(top.getX() + 3.0f + rn.next() * (top.getWidth() - 6.0f), top.getY() + 3.0f + rn.next() * (top.getHeight() - 6.0f), 0.7f + rn.next() * 0.5f, 0.6f);
+    }
+    for (int q = 0; q < (int)(dust * 18.0f); q++) {
+        float t = rn.next();
+        g.setColour(Colour::greyLevel(0.72f).withAlpha(0.3f + 0.3f * rn.next()));
+        g.fillEllipse(slot.getX() + t * slot.getWidth(), slot.getBottom() - 1.8f + rn.next(), 0.8f, 0.6f);
+    }
 }
 
 /* the VFD: its glass (smoked, a band of the room in it) */

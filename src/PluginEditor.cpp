@@ -134,7 +134,7 @@ void Knob::paint(juce::Graphics &g)
         g.setColour(juce::Colour(0x50000000)); g.drawText(shownLabel, r.translated(0.6f, 0.8f), juce::Justification::centredBottom, false);
         g.setColour(kr_theme::PRINT.withAlpha(off ? 0.4f : 1.0f)); g.drawText(shownLabel, r, juce::Justification::centredBottom, false);
     }
-    auto img = kr_art::krKnob(diameter, seed, sc, black);
+    auto img = kr_art::krKnob(diameter, seed, sc, black, wear);
     float size = diameter + 30.0f;
     auto cc = knobCentre();
     if (off) g.beginTransparencyLayer(0.45f);
@@ -146,9 +146,15 @@ void Knob::paint(juce::Graphics &g)
         float a = (-0.75f + 1.5f * norm()) * PI;
         float sx = std::sin(a), syy = -std::cos(a);
         const float w = juce::jmax(2.0f, diameter * 0.032f);
-        Colour ink = black ? Colour(0xffe9e6df).withAlpha((seed % 5u) == 0 ? 0.82f : 0.94f) : Colour(0xff121314).withAlpha(0.92f);
+        /* (the line on the busy ones rubbed thin by ten years of fingers, worn through in places) */
+        Colour ink = black ? Colour(0xffe9e6df).withAlpha(0.95f - 0.3f * wear) : Colour(0xff121314).withAlpha(0.93f - 0.3f * wear);
         g.setColour(ink);
         g.drawLine(cc.x + sx * R * 0.5f, cc.y + syy * R * 0.5f, cc.x + sx * R * 0.96f, cc.y + syy * R * 0.96f, w);
+        if (wear > 0.5f) {
+            /* (rubbed thinnest at the rim, where the finger slides over it) */
+            g.setColour((black ? Colour(0xff151618) : Colour(0xffc4c6c8)).withAlpha(0.35f * (wear - 0.5f) * 2.0f));
+            g.drawLine(cc.x + sx * R * 0.8f, cc.y + syy * R * 0.8f, cc.x + sx * R * 0.96f, cc.y + syy * R * 0.96f, w * 0.6f);
+        }
         if (syy > 0.15f) {
             /* (on the wall: straight down from the rim, as far as the wall shows there) */
             float px = cc.x + sx * R * 0.985f, py = cc.y + syy * R * 0.985f;
@@ -196,7 +202,7 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
 void DataKnob::paint(juce::Graphics &g)
 {
     float sc = physScale(g);
-    auto img = kr_art::krKnob(diameter, 0xDA7Au, sc, true);
+    auto img = kr_art::krKnob(diameter, 0xDA7Au, sc, true, wear);
     float size = diameter + 30.0f;
     float ox = ((float)getWidth() - size) * 0.5f, oy = ((float)getHeight() - size) * 0.5f;
     g.drawImage(img, juce::Rectangle<float>(ox, oy, size, size));
@@ -229,7 +235,7 @@ void Button::paint(juce::Graphics &g)
     auto c = getLocalBounds().toFloat().getCentre();
     float l = lit ? lit() : 0.0f;
     shown = l;
-    kr_art::krKey(g, { c.x - KW * 0.5f, c.y + KEY_DY - KH * 0.5f, KW, KH }, down, seed, kr_theme::KEY_TOP, kr_theme::KEY_BOTTOM);
+    kr_art::krKey(g, { c.x - KW * 0.5f, c.y + KEY_DY - KH * 0.5f, KW, KH }, down, seed, kr_theme::KEY_TOP, kr_theme::KEY_BOTTOM, wear);
     kr_art::led(g, { c.x, c.y + LED_DY }, 5.5f, kr_theme::LED, l);
 }
 bool Button::refresh()

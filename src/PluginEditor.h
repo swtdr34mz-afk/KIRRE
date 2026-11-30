@@ -78,6 +78,8 @@ public:
     juce::Point<float> knobCentre() const { return { (float)getWidth() * 0.5f, (float)getHeight() - (diameter + 30.0f) * 0.5f }; }
     float diameter;
     bool black = false;                      /* (VALUE, VOLUME, CUTOFF: black) */
+    float wear = 0.3f;                       /* ten years of use: 1 the busiest knob, 0 never touched */
+    void reseed(juce::uint32 s) { seed = s; }
     std::function<juce::String()> dynLabel;  /* (a shared knob: its name printed as it changes, above it) */
     static constexpr float LABEL_H = 34.0f;
 private:
@@ -99,6 +101,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     bool hitTest(int x, int y) override { return getLocalBounds().getCentre().getDistanceFrom({ x, y }) < (int)(diameter * 0.5f) + 8; }
     float angle = 0.4f;
+    float wear = 1.0f;
 private:
     Shell &shell;
     float diameter, acc = 0, lastY = 0;
@@ -122,6 +125,7 @@ public:
     bool down = false;
     float shown = -1;
     juce::uint32 seed;
+    float wear = 0.3f;
     static constexpr float KW = 54.0f, KH = 30.0f, LED_DY = -27.0f, KEY_DY = 6.0f;
 };
 
@@ -213,6 +217,8 @@ private:
                std::function<juce::String()> dyn = {});
     Screen *screen(juce::Rectangle<float> r, std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw, std::function<juce::String()> key);
     std::vector<Screen *> screens;
+    struct WearAt { juce::Point<float> c; float w, r; };
+    std::vector<WearAt> wearAt;
 public:
     bool lightsStill = false;            /* (the pictures for the README: the lights as they are, not twinkling) */
 private:

@@ -29,6 +29,29 @@ juce::Image *coatImg = nullptr;
 float coatScale = 0;
 } // namespace
 
+/* ten years, an hour a week: how much each knob and key was used (the rest: a little) */
+static float usageOf(const juce::String &what)
+{
+    static const std::pair<const char *, float> U[] = {
+        { "cutoff", 1.0f }, { "volume", 0.85f }, { "resonance", 0.85f }, { "env", 0.6f }, { "wavetable", 0.7f }, { "glide", 0.35f },
+        { "rate", 0.6f }, { "intensity", 0.6f }, { "spread", 0.55f }, { "drive", 0.5f }, { "saw", 0.45f }, { "wave", 0.45f },
+        { "pulse", 0.4f }, { "width", 0.42f }, { "detune", 0.45f }, { "fm", 0.35f }, { "level", 0.35f }, { "shape", 0.4f },
+        { "tune", 0.3f }, { "vibrato", 0.22f }, { "pwm", 0.2f }, { "key", 0.22f }, { "lfo 2", 0.3f }, { "lfo 3", 0.12f },
+        { "balance", 0.15f }, { "velocity", 0.12f }, { "delay", 0.2f }, { "clock", 0.12f }, { "pan", 0.06f }, { "tremolo", 0.05f },
+        { "auto pan", 0.05f }, { "source", 0.12f }, { "target", 0.12f }, { "amount", 0.18f }, { "mode", 0.2f }, { "range", 0.12f },
+        { "pattern", 0.25f }, { "division", 0.2f }, { "gate", 0.3f }, { "tempo", 0.3f }, { "bend", 0.04f }, { "voices", 0.02f },
+        { "fx 1", 0.35f }, { "fx 2", 0.3f }, { "fx 3", 0.25f }, { "fx 4", 0.45f }, { "fx 5", 0.2f },
+        /* keys */
+        { "patch dec", 0.9f }, { "patch inc", 1.0f }, { "patch write", 0.35f }, { "patch compare", 0.15f }, { "patch faders", 0.05f },
+        { "filter 1", 0.55f }, { "filter 2", 0.35f }, { "eg amp", 0.5f }, { "eg filter", 0.55f }, { "eg aux", 0.15f },
+        { "lfo 1", 0.45f }, { "lfo 2", 0.3f }, { "lfo 3", 0.1f }, { "hypersaw", 0.6f }, { "dual", 0.45f }, { "mono", 0.3f },
+        { "arp on", 0.55f }, { "arp hold", 0.25f }, { "sync", 0.25f }, { "sub 1", 0.3f }, { "sub 2", 0.15f },
+        { "fx reverb", 0.5f }, { "fx delay", 0.5f }, { "fx chorus", 0.3f }, { "fx dist", 0.3f },
+    };
+    for (auto &u : U) if (what == u.first) return u.second;
+    return 0.08f;
+}
+
 void kr_ui::releasePanelImages() { delete coatImg; coatImg = nullptr; coatScale = 0; }
 
 PanelView::PanelView(Shell &s) : vfd(s), shell(s)
@@ -56,6 +79,10 @@ Knob *PanelView::knob(std::function<int()> t, const juce::String &label, float x
     place(k, { (int)std::lround(x - (float)w * 0.5f), (int)std::lround(y - (float)size * 0.5f) - extra, w, size + extra });
     k->dynLabel = std::move(dyn);
     if (k->dynLabel) k->label = label;
+    /* (each knob its own: no two alike, even with the same name) */
+    k->reseed((juce::uint32)label.hashCode() * 2654435761u ^ (juce::uint32)(x * 73.0f) * 19349663u ^ (juce::uint32)(y * 31.0f));
+    k->wear = usageOf(label);
+    wearAt.push_back({ { x, y }, k->wear, d * 0.5f });
     dots.push_back({ { x, y }, d * 0.5f + 5.0f, steps, centreDot });
     if (label.isNotEmpty() && !k->dynLabel) text(x, y - d * 0.5f - 24.0f, label, LS, PRINT);
     if (centreDot) {
@@ -75,6 +102,9 @@ Button *PanelView::button(const juce::String &name, float x, float y, const juce
     place(b, { (int)std::lround(x - 50), (int)std::lround(y - 50), 100, 100 });
     b->onPress = std::move(press);
     b->lit = std::move(lit);
+    b->wear = usageOf(name);
+    b->seed ^= (juce::uint32)(x * 97.0f) * 2246822519u;
+    wearAt.push_back({ { x, y + Button::KEY_DY }, b->wear, 30.0f });
     if (label.isNotEmpty()) text(x, y + Button::LED_DY - 17.0f, label, labelSize, PRINT);
     return b;
 }
@@ -533,6 +563,16 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
     /* the walnut cheeks */
     kr_art::wood(g, { 0, 0, CH, H }, 0x7A11u, true);
     kr_art::wood(g, { W - CH, 0, CH, H }, 0x7A22u, false);
+    {
+        /* ten years of hands resting on the cheeks: the oil worn lighter and smoother there, a dent or two */
+        auto rest = [&g](juce::Point<float> c, float rx, float ry) {
+            juce::ColourGradient wr(Colour(0x30d8b48a), c.x, c.y, Colour(0x00d8b48a), c.x + rx, c.y, true);
+            g.setGradientFill(wr); g.fillEllipse(c.x - rx, c.y - ry, rx * 2, ry * 2);
+        };
+        rest({ 38, 980 }, 34, 190); rest({ W - 36, 520 }, 32, 150);
+        g.setColour(Colour(0x50140b05)); g.fillEllipse(22, 612, 5, 2.5f); g.fillEllipse(W - 48, 1102, 4, 2);
+        g.setColour(Colour(0x30ffe0c0)); g.drawLine(23, 611.5f, 26, 611.5f, 0.5f);
+    }
     if (xmas) {
     /* a breath of snow: along the bottom edge, in the corners, where nothing is printed */
     kr_art::snow(g, { 1240, H - 34, 860, 30 }, 0x5A0u, 1);
@@ -555,6 +595,28 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
         }
     }
     for (auto &l : lines) { g.setColour(l.c); g.drawLine(l.l, l.w); }
+    /* dust: it gathers along the lower inside edge of the fields and in their corners */
+    {
+        juce::Random rd(0xD057);
+        for (auto &f : frames) {
+            if (f.kind != 0) continue;
+            for (int q = 0; q < (int)(f.r.getWidth() * 0.16f); q++) {
+                float x = f.r.getX() + 4.0f + rd.nextFloat() * (f.r.getWidth() - 8.0f);
+                float y = f.r.getBottom() - 2.0f - std::pow(rd.nextFloat(), 3.0f) * 14.0f;
+                g.setColour(Colour::greyLevel(0.72f + 0.15f * rd.nextFloat()).withAlpha(0.18f + 0.3f * rd.nextFloat()));
+                float sz = 0.5f + rd.nextFloat() * rd.nextFloat() * 1.4f;
+                g.fillEllipse(x, y, sz, sz * 0.8f);
+            }
+            for (int corner = 0; corner < 4; corner++)
+                for (int q = 0; q < 14; q++) {
+                    float cx = corner & 1 ? f.r.getRight() - 3.0f : f.r.getX() + 3.0f, cy = corner & 2 ? f.r.getBottom() - 3.0f : f.r.getY() + 3.0f;
+                    float a = rd.nextFloat() * 1.57f, rr = std::pow(rd.nextFloat(), 2.0f) * 16.0f;
+                    float px = cx + (corner & 1 ? -1.0f : 1.0f) * std::cos(a) * rr, py = cy + (corner & 2 ? -1.0f : 1.0f) * std::sin(a) * rr;
+                    g.setColour(Colour::greyLevel(0.7f).withAlpha(0.2f + 0.25f * rd.nextFloat()));
+                    g.fillEllipse(px, py, 0.7f, 0.6f);
+                }
+        }
+    }
     /* the faders' slots: cut into the box, a scale printed beside each, rubbed thin where the thumbs go */
     {
         juce::Random rnd(0x5107u);
@@ -591,11 +653,26 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
         auto font = (t.bold ? F.heading(t.size) : F.print(t.size)).withExtraKerningFactor(t.kern);
         float w = juce::GlyphArrangement::getStringWidth(font, t.s);
         float x = t.just == 1 ? t.at.x - w * 0.5f : t.just == 2 ? t.at.x - w : t.at.x;
+        /* ten years: print next to the busiest controls rubbed thin by fingers (in places, never all of it) */
+        float rub = 0.0f;
+        for (auto &wa : wearAt) {
+            if (wa.w < 0.45f) continue;
+            float dx = (x + w * 0.5f) - wa.c.x, dy = t.at.y - 8.0f - wa.c.y, reach = wa.r + 40.0f;
+            float d2 = dx * dx + dy * dy;
+            if (d2 < reach * reach) rub = juce::jmax(rub, (wa.w - 0.45f) / 0.55f * (1.0f - std::sqrt(d2) / reach));
+        }
         g.setFont(font);
-        g.setColour(Colour(0x50000000));
+        g.setColour(Colour(0x50000000).withMultipliedAlpha(1.0f - 0.5f * rub));
         g.drawSingleLineText(t.s, (int)std::lround(x + 0.6f), (int)std::lround(t.at.y + 0.8f));
-        g.setColour(t.c);
+        g.setColour(t.c.withMultipliedAlpha(1.0f - 0.28f * rub));
         g.drawSingleLineText(t.s, (int)std::lround(x), (int)std::lround(t.at.y));
+        if (rub > 0.05f) {
+            /* (worn through: little gaps in the ink, the box's colour showing) */
+            juce::Random rr((juce::int64)(t.s.hashCode() ^ (int)x));
+            g.setColour(BOX.withAlpha(0.85f));
+            for (int q = 0; q < (int)(rub * 14.0f); q++)
+                g.fillEllipse(x + rr.nextFloat() * w, t.at.y - t.size * 0.9f * rr.nextFloat(), 0.8f + rr.nextFloat() * 1.4f, 0.6f + rr.nextFloat());
+        }
     }
     /* four screws at the panel's corners, the scratches a screwdriver left */
     kr_art::screw(g, { CH + 16, 16 }, 6.0f, 0xA11u, false);
