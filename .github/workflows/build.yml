@@ -51,7 +51,7 @@ jobs:
           $r shots/panel.png 1 1.0 panel
           $r shots/panel-2x.png 1 2.0 panel
           $r shots/panel-faders.png 1 1.0 faders
-          $r shots/zoom-filter.png 1 1.0 panel FILTER
+          $r shots/zoom-filter.png 1 1.0 panel FILTERS
           # the window's size kept; the zoom, the fader page, VALUE, COMPARE; nothing on the panel in another's way
           xvfb-run -a build-render/kr_ui_test_artefacts/Release/kr_ui_test || build-render/kr_ui_test_artefacts/Release/kr_ui_test
       - uses: actions/upload-artifact@v4

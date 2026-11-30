@@ -164,7 +164,7 @@ void Palette::layout(float width, float height)
         float x = 14.0f; for (auto &c : cols) x += c.colW(); return x; } };
     const juce::StringArray OFFON{ "off", "on" };
     std::vector<Sec> secs = {
-        { "VOICE", { L(P_MODE, "mode", { "wave", "hypersaw" }), L(P_DUAL, "dual", OFFON), F(P_DUAL_DET, "detune"), F(P_PANORAMA, "width"),
+        { "VOICE", { L(P_MODE, "mode", { "wave", "hyper" }), L(P_DUAL, "dual", OFFON), F(P_DUAL_DET, "detune"), F(P_PANORAMA, "width"),
                      L(P_MONO, "mono", OFFON), F(P_GLIDE, "glide"), Sl(P_BEND, "bend", P_VOICES, "voices"), L(P_MPE, "mpe", OFFON),
                      Sl(P_MPE_RANGE, "mpe range") } },
         { "OSC 1", { Sl(P_O1_TUNE, "tune", P_O1_WAVE, "wavetable"), F(P_O1_PW, "width"), F(P_O1_SAW, "saw"), F(P_O1_WLVL, "wave"),
@@ -305,7 +305,7 @@ void Palette::paint(juce::Graphics &g)
         kr_art::screw(b, { w - EAR - 16, 16 }, 6.0f, 0xA12u, false);
         kr_art::screw(b, { EAR + 16, h - 18 }, 6.0f, 0xA13u, false);
         kr_art::screw(b, { w - EAR - 16, h - 18 }, 6.0f, 0xA14u, false);
-        kr_art::snow(b, { w * 0.5f, h - 26, w * 0.4f, 22 }, 0x5A0u, 1);
+        if (kr_theme::xmas) kr_art::snow(b, { w * 0.5f, h - 26, w * 0.4f, 22 }, 0x5A0u, 1);
         /* years of use: the lacquer chipped at a few frame corners, a scratch here and there where a cap was pushed past */
         juce::Random rnd(0x5EEDu);
         for (size_t k = 0; k < bands.size(); k++) {

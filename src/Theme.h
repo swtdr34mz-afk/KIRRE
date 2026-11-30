@@ -2,7 +2,8 @@
  * Copyright (C) 2026 swtdr34mz (KIRRE) */
 /* The colours of KIRRE - all of them, in one place: the panel and the fader page read them from here. Two skins:
  *   0  PETROL     a deep petrol metallic, charcoal sections, copper titles, warm white print, amber LEDs
- *   1  CHRISTMAS  cranberry red, wine-red sections, gold titles, cream print, warm white LEDs - and the decoration:
+ *   1  CHRISTMAS  (kept for a seasonal edition; not offered in the plugin)
+ *                  cranberry red, wine-red sections, gold titles, cream print, warm white LEDs - and the decoration:
  *                 a fir twig with baubles and a gold bow, a string of lights along the top, a breath of snow
  * Both: silver aluminium knobs (black for VALUE, VOLUME, CUTOFF), black keys, walnut cheeks, an ice-white OLED. */
 #pragma once
@@ -10,16 +11,16 @@
 
 namespace kr_theme {
 using juce::Colour;
-inline int skin = 1;
-inline bool xmas = true;
+inline int skin = 0;
+inline bool xmas = false;
 /* the body: the lacquer the sections sit in; the sections: a print in the coat */
-inline Colour BODY(0xff8a1620), BOX(0xff4a0b11), BOX_EDGE(0x00000000);
+inline Colour BODY(0xff23434a), BOX(0xff15181a), BOX_EDGE(0x00000000);
 /* the print: the sections' titles, the labels, the group names and their lines, the scales */
-inline Colour TITLE(0xffe6bd62), PRINT(0xfff5ead2), SUB(0xffe8c9a4), GROUP(0xffecdcbc), SCALE(0xfff0e4c8);
+inline Colour TITLE(0xffdf9659), PRINT(0xffeeeae2), SUB(0xffa8c3c5), GROUP(0xffcfd6d4), SCALE(0xffe6e3dc);
 /* the brand on the body */
-inline Colour BRAND(0xfff7eedb), BRAND2(0xffe6bd62);
+inline Colour BRAND(0xffeeeae2), BRAND2(0xffdf9659);
 /* the keys (black rubber) and their LEDs */
-inline Colour KEY_TOP(0xff2e2f32), KEY_BOTTOM(0xff0b0b0c), LED(0xfffff0c8);
+inline Colour KEY_TOP(0xff2e2f32), KEY_BOTTOM(0xff0b0b0c), LED(0xffffa630);
 /* the display: an ice-white OLED behind dark glass */
 inline Colour VFD_BG(0xff040506), VFD_ON(0xffe2f1ff), VFD_GLOW(0x387fc4ff), VFD_OFF(0x07d6ecff), WIN_TEXT(0xffe2f1ff);
 /* the decoration */
