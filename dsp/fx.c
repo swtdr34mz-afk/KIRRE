@@ -1,0 +1,408 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (KIRRE) */
+#include "fx.h"
+#include "kr.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TWO_PI 6.28318530718f
+#define PI_F 3.14159265359f
+
+static inline float clampf(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
+static inline float tanh_s(float x)
+{
+    if (x > 3.0f) return 1.0f;
+    if (x < -3.0f) return -1.0f;
+    float x2 = x * x;
+    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+}
+static inline float bip(float v) { return kr_bip(v); }
+static inline float wrap1(float t) { return t - floorf(t); }
+
+/* the reverb's lines (ms at their longest), its diffusers (ms) */
+static const float RV_MS[KR_RV_LINES] = { 29.7f, 37.1f, 41.1f, 43.7f, 53.3f, 59.9f, 67.7f, 73.1f };
+static const float AP_MS[4] = { 4.77f, 3.59f, 12.73f, 9.30f };
+
+static float *buf(int n) { return (float *)calloc((size_t)n + 4, sizeof(float)); }
+
+int kr_fx_init(kr_fx_t *f, float sr)
+{
+    memset(f, 0, sizeof *f);
+    f->sr = sr;
+    f->cbn = 1;
+    while (f->cbn < (int)(sr * 0.16f)) f->cbn <<= 1;
+    f->dbn = (int)(sr * 2.8f);
+    f->pren = (int)(sr * 1.05f);
+    int ok = 1;
+    for (int c = 0; c < 2; c++) {
+        f->cb[c] = buf(f->cbn);
+        f->db[c] = buf(f->dbn);
+        ok &= f->cb[c] && f->db[c];
+    }
+    f->pre = buf(f->pren); ok &= f->pre != 0;
+    for (int k = 0; k < 4; k++) { f->apn[k] = (int)(AP_MS[k] * 0.001f * sr) + 1; f->ap[k] = buf(f->apn[k]); ok &= f->ap[k] != 0; }
+    for (int k = 0; k < KR_RV_LINES; k++) { f->lnn[k] = (int)(RV_MS[k] * 0.0012f * sr) + 16; f->ln[k] = buf(f->lnn[k]); ok &= f->ln[k] != 0; }
+    if (!ok) { kr_fx_free(f); return 0; }
+    for (int k = 0; k < 4; k++) f->eq_last[k] = -99.0f;
+    f->dtime = -1.0f;
+    f->lim = 1.0f;
+    return 1;
+}
+
+void kr_fx_free(kr_fx_t *f)
+{
+    for (int c = 0; c < 2; c++) { free(f->cb[c]); free(f->db[c]); f->cb[c] = f->db[c] = 0; }
+    free(f->pre); f->pre = 0;
+    for (int k = 0; k < 4; k++) { free(f->ap[k]); f->ap[k] = 0; }
+    for (int k = 0; k < KR_RV_LINES; k++) { free(f->ln[k]); f->ln[k] = 0; }
+}
+
+void kr_fx_clear(kr_fx_t *f)
+{
+    for (int c = 0; c < 2; c++) {
+        if (f->cb[c]) memset(f->cb[c], 0, sizeof(float) * (size_t)f->cbn);
+        if (f->db[c]) memset(f->db[c], 0, sizeof(float) * (size_t)f->dbn);
+        for (int b = 0; b < 3; b++) f->eq[b][c].z1 = f->eq[b][c].z2 = 0;
+        f->dlp[c] = f->dhold[c] = f->ddc_x[c] = f->ddc_y[c] = 0;
+        memset(f->pap[c], 0, sizeof f->pap[c]);
+        f->pfb[c] = f->cfb[c] = f->dlpf[c] = f->rlp[c] = 0;
+        memset(f->fs[c], 0, sizeof f->fs[c]);
+    }
+    if (f->pre) memset(f->pre, 0, sizeof(float) * (size_t)f->pren);
+    for (int k = 0; k < 4; k++) if (f->ap[k]) memset(f->ap[k], 0, sizeof(float) * (size_t)f->apn[k]);
+    for (int k = 0; k < KR_RV_LINES; k++) { if (f->ln[k]) memset(f->ln[k], 0, sizeof(float) * (size_t)f->lnn[k]); f->lnl[k] = 0; }
+    f->lim = 1.0f;
+}
+
+/* ------------------------------------------------------------------------------------- EQ --- */
+static void biquad(kr_bq_t *q, float sr, float fc, float db, int kind)
+{
+    /* RBJ: 0 low shelf, 1 peak (Q 0.9), 2 high shelf */
+    float A = powf(10.0f, db / 40.0f), w = TWO_PI * fc / sr, cw = cosf(w), sw = sinf(w);
+    float b0, b1, b2, a0, a1, a2;
+    if (kind == 1) {
+        float al = sw / (2.0f * 0.9f);
+        b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A;
+    } else {
+        float al = sw / 2.0f * sqrtf(2.0f), sa = 2.0f * sqrtf(A) * al;
+        if (kind == 0) {
+            b0 = A * ((A + 1) - (A - 1) * cw + sa); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - sa);
+            a0 = (A + 1) + (A - 1) * cw + sa; a1 = -2 * ((A - 1) + (A + 1) * cw); a2 = (A + 1) + (A - 1) * cw - sa;
+        } else {
+            b0 = A * ((A + 1) + (A - 1) * cw + sa); b1 = -2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - sa);
+            a0 = (A + 1) - (A - 1) * cw + sa; a1 = 2 * ((A - 1) - (A + 1) * cw); a2 = (A + 1) - (A - 1) * cw - sa;
+        }
+    }
+    float z1 = q->z1, z2 = q->z2;
+    q->b0 = b0 / a0; q->b1 = b1 / a0; q->b2 = b2 / a0; q->a1 = a1 / a0; q->a2 = a2 / a0;
+    q->z1 = z1; q->z2 = z2;
+}
+static inline float bq(kr_bq_t *q, float x)
+{
+    float y = q->b0 * x + q->z1;
+    q->z1 = q->b1 * x - q->a1 * y + q->z2;
+    q->z2 = q->b2 * x - q->a2 * y;
+    return y;
+}
+
+static void eq_run(kr_fx_t *f, const float *pv, float *l, float *r, int n)
+{
+    float lo = bip(pv[P_EQ_LOW]) * 16.0f, mf = 200.0f * powf(40.0f, pv[P_EQ_MIDF]), mi = bip(pv[P_EQ_MID]) * 16.0f, hi = bip(pv[P_EQ_HIGH]) * 16.0f;
+    if (lo == 0 && mi == 0 && hi == 0) return;                 /* (all at zero: bypassed) */
+    if (lo != f->eq_last[0] || mf != f->eq_last[1] || mi != f->eq_last[2] || hi != f->eq_last[3]) {
+        for (int c = 0; c < 2; c++) {
+            biquad(&f->eq[0][c], f->sr, 140.0f, lo, 0);
+            biquad(&f->eq[1][c], f->sr, clampf(mf, 20.0f, f->sr * 0.4f), mi, 1);
+            biquad(&f->eq[2][c], f->sr, clampf(6000.0f, 20.0f, f->sr * 0.4f), hi, 2);
+        }
+        f->eq_last[0] = lo; f->eq_last[1] = mf; f->eq_last[2] = mi; f->eq_last[3] = hi;
+    }
+    for (int i = 0; i < n; i++) {
+        float a = l[i], b = r[i];
+        if (lo != 0) { a = bq(&f->eq[0][0], a); b = bq(&f->eq[0][1], b); }
+        if (mi != 0) { a = bq(&f->eq[1][0], a); b = bq(&f->eq[1][1], b); }
+        if (hi != 0) { a = bq(&f->eq[2][0], a); b = bq(&f->eq[2][1], b); }
+        l[i] = a; r[i] = b;
+    }
+}
+
+/* -------------------------------------------------------------------------------- formant --- */
+/* a pair of formants (a vowel), TUNE moving along A E I O U, its own LFO */
+static void formant_run(kr_fx_t *f, const float *pv, float *l, float *r, int n)
+{
+    float gain = pv[P_FMT_GAIN];
+    if (gain <= 0.0f) return;
+    static const float V[5][2] = { { 800, 1150 }, { 400, 1600 }, { 270, 2140 }, { 450, 800 }, { 325, 700 } };
+    float rate = 0.05f * powf(160.0f, pv[P_FMT_RATE]);
+    f->fph = wrap1(f->fph + rate * (float)n / f->sr);
+    float t = clampf(pv[P_FMT_TUNE] + pv[P_FMT_DEPTH] * 0.5f * sinf(TWO_PI * f->fph), 0.0f, 1.0f) * 3.999f;
+    int a = (int)t; float fr = t - (float)a;
+    float F[2];
+    for (int q = 0; q < 2; q++) F[q] = V[a][q] + (V[a + 1][q] - V[a][q]) * fr;
+    float g[2], k = 1.0f / 7.0f;
+    for (int q = 0; q < 2; q++) g[q] = tanf(PI_F * clampf(F[q], 50.0f, f->sr * 0.4f) / f->sr);
+    float amt = gain * gain * 4.0f;
+    for (int i = 0; i < n; i++) {
+        for (int c = 0; c < 2; c++) {
+            float x = c ? r[i] : l[i], acc = 0;
+            for (int q = 0; q < 2; q++) {
+                float *s = f->fs[c][q];
+                float a1 = 1.0f / (1.0f + g[q] * (g[q] + k)), a2 = g[q] * a1, a3 = g[q] * a2;
+                float v3 = x - s[1], v1 = a1 * s[0] + a2 * v3, v2 = s[1] + a2 * s[0] + a3 * v3;
+                s[0] = 2.0f * v1 - s[0]; s[1] = 2.0f * v2 - s[1];
+                acc += v1 * k * (q ? 0.8f : 1.0f);
+            }
+            float y = x * (1.0f - 0.5f * gain) + acc * amt;
+            if (c) r[i] = y; else l[i] = y;
+        }
+    }
+}
+
+/* ----------------------------------------------------------------------------- distortion --- */
+static void dist_run(kr_fx_t *f, const float *pv, float *l, float *r, int n)
+{
+    float mix = pv[P_DST_MIX];
+    if (mix <= 0.0001f && f->xmix_s <= 0.0001f) { f->xmix_s = 0; return; }
+    const int type = (int)lrintf(pv[P_DST_TYPE]);
+    const float drive = pv[P_DST_DRIVE], g = 1.0f + drive * drive * 30.0f;
+    const float fc = 800.0f * powf(25.0f, pv[P_DST_TONE]);
+    const float lpa = 1.0f - expf(-TWO_PI * clampf(fc, 100.0f, f->sr * 0.45f) / f->sr);
+    const float lvl = pv[P_DST_LEVEL] * 1.4f;
+    const float bits = powf(2.0f, 12.0f - drive * 10.5f);
+    const float hold = 1.0f + drive * drive * 40.0f;
+    const float dm = (mix - f->xmix_s) / (float)n;
+    for (int i = 0; i < n; i++) {
+        f->xmix_s += dm;
+        float m = f->xmix_s, dry_g = m < 0.5f ? 1.0f : 2.0f * (1.0f - m), wet_g = m < 0.5f ? 2.0f * m : 1.0f;
+        if (type == DT_CRUSH2) { f->dcnt += 1.0f; if (f->dcnt >= hold) { f->dcnt -= hold; f->dhold[0] = l[i]; f->dhold[1] = r[i]; } }
+        for (int c = 0; c < 2; c++) {
+            float x = c ? r[i] : l[i], y;
+            switch (type) {
+            case DT_SOFT: { float t = tanh_s(x * g); y = t + 0.35f * fabsf(t); break; }
+            case DT_HARD: { float t = clampf(x * g, -1.0f, 1.0f); y = 0.55f * t + 0.45f * (fabsf(t) * 2.0f - 1.0f) * (fabsf(x) > 1e-4f ? 1.0f : 0.0f); break; }
+            case DT_CRUSH1: y = floorf(x * bits + 0.5f) / bits * (1.0f + drive); break;
+            case DT_CRUSH2: y = f->dhold[c] * (1.0f + drive * 0.5f); break;
+            default: { float s = x * g * 0.6f; for (int q = 0; q < 4 && (s > 1.0f || s < -1.0f); q++) s = s > 1.0f ? 2.0f - s : -2.0f - s; y = tanh_s(s * 1.6f); break; }
+            }
+            /* (the DC the rectifiers make, taken out; the rolloff on the wet only) */
+            float dcy = y - f->ddc_x[c] + 0.995f * f->ddc_y[c];
+            f->ddc_x[c] = y; f->ddc_y[c] = dcy;
+            f->dlp[c] += lpa * (dcy - f->dlp[c]);
+            float out = x * dry_g + f->dlp[c] * lvl * wet_g * 0.7f;
+            if (c) r[i] = out; else l[i] = out;
+        }
+    }
+}
+
+/* --------------------------------------------------------------------------------- phaser --- */
+static void phaser_run(kr_fx_t *f, const float *pv, float *l, float *r, int n)
+{
+    float mix = pv[P_PH_MIX];
+    if (mix <= 0.0001f && f->pmix_s <= 0.0001f) { f->pmix_s = 0; return; }
+    const float rate = 0.02f * powf(250.0f, pv[P_PH_RATE]), depth = pv[P_PH_DEPTH], fb = bip(pv[P_PH_FB]) * 0.9f;
+    const float dm = (mix - f->pmix_s) / (float)n;
+    float a[2];
+    for (int i = 0; i < n; i++) {
+        if ((i & 7) == 0) {
+            f->pph = wrap1(f->pph + rate * 8.0f / f->sr);
+            for (int c = 0; c < 2; c++) {
+                float lfo = 0.5f + 0.5f * sinf(TWO_PI * (f->pph + (c ? 0.25f : 0.0f)));
+                float fr = 220.0f * powf(18.0f, depth * lfo);
+                float t = tanf(PI_F * clampf(fr, 20.0f, f->sr * 0.4f) / f->sr);
+                a[c] = (t - 1.0f) / (t + 1.0f);
+            }
+        }
+        f->pmix_s += dm;
+        float m = f->pmix_s, dry_g = m < 0.5f ? 1.0f : 2.0f * (1.0f - m), wet_g = m < 0.5f ? 2.0f * m : 1.0f;
+        for (int c = 0; c < 2; c++) {
+            float x = c ? r[i] : l[i];
+            float y = x + fb * f->pfb[c];
+            for (int s = 0; s < 6; s++) {
+                float z = f->pap[c][s];
+                float o = a[c] * y + z;
+                f->pap[c][s] = y - a[c] * o;
+                y = o;
+            }
+            f->pfb[c] = y;
+            float out = x * dry_g + y * wet_g;
+            if (c) r[i] = out; else l[i] = out;
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------------- the chorus --- */
+static inline float tap(const float *b, int n, int w, float d)
+{
+    float rp = (float)w - d;
+    while (rp < 0) rp += (float)n;
+    int a = (int)rp; float fr = rp - (float)a;
+    int a1 = (a + 1) & (n - 1);
+    a &= n - 1;
+    return b[a] + (b[a1] - b[a]) * fr;
+}
+
+static void chorus_run(kr_fx_t *f, const float *pv, float *l, float *r, int n)
+{
+    float mix = pv[P_CH_MIX];
+    if (mix <= 0.0001f && f->cmix_s <= 0.0001f) { f->cmix_s = 0; return; }
+    const int mode = (int)lrintf(pv[P_CH_MODE]);
+    const float sr = f->sr, rate = 0.03f * powf(250.0f, pv[P_CH_RATE]), depth = pv[P_CH_DEPTH];
+    float fb = bip(pv[P_CH_FB]);
+    float base_ms, dep_ms;
+    switch (mode) {
+    case CM_FLANGER: base_ms = 0.7f; dep_ms = 5.0f * depth; fb *= 0.95f; break;
+    case CM_DOUBLER: base_ms = 22.0f; dep_ms = 1.5f * depth; fb *= 0.3f; break;
+    case CM_SLAPBACK: base_ms = 50.0f + 100.0f * depth; dep_ms = 0.0f; fb *= 0.7f; break;
+    default: base_ms = 9.0f; dep_ms = 7.0f * depth; fb *= 0.6f; break;
+    }
+    const float dm = (mix - f->cmix_s) / (float)n;
+    const int N = f->cbn;
+    for (int i = 0; i < n; i++) {
+        f->cph = wrap1(f->cph + rate / sr);
+        f->cmix_s += dm;
+        float m = f->cmix_s, dry_g = m < 0.5f ? 1.0f : 2.0f * (1.0f - m), wet_g = m < 0.5f ? 2.0f * m : 1.0f;
+        float out[2];
+        for (int c = 0; c < 2; c++) {
+            float lfo = sinf(TWO_PI * (f->cph + (c ? 0.25f : 0.0f)));
+            float ms = base_ms + dep_ms * 0.5f * (1.0f + lfo) + (mode == CM_DOUBLER && c ? 7.0f : 0.0f) + (mode == CM_SLAPBACK && c ? 11.0f : 0.0f);
+            float d = clampf(ms * 0.001f * sr, 1.0f, (float)(N - 4));
+            float y = tap(f->cb[c], N, f->cbw, d);
+            f->cfb[c] = y;
+            out[c] = y;
+        }
+        float xl = l[i], xr = r[i];
+        f->cb[0][f->cbw] = xl + fb * f->cfb[mode == CM_FLANGER ? 0 : 1];
+        f->cb[1][f->cbw] = xr + fb * f->cfb[mode == CM_FLANGER ? 1 : 0];
+        f->cbw = (f->cbw + 1) & (N - 1);
+        l[i] = xl * dry_g + out[0] * wet_g;
+        r[i] = xr * dry_g + out[1] * wet_g;
+    }
+}
+
+/* ----------------------------------------------------------------------------------- delay --- */
+static void delay_run(kr_fx_t *f, const float *pv, float bpm, float *l, float *r, int n)
+{
+    float mix = pv[P_DL_MIX] * 0.5f;
+    if (mix <= 0.0001f && f->dmix_s <= 0.0001f) { f->dmix_s = 0; f->dtime = -1.0f; return; }
+    const float sr = f->sr;
+    int sy = (int)lrintf(pv[P_DL_SYNC]);
+    float sec = sy > 0 && bpm > 0 ? 60.0f / bpm * KR_SYNC_BEATS[sy] : 0.002f + 2.7f * pv[P_DL_TIME] * pv[P_DL_TIME];
+    float want = clampf(sec * sr, 2.0f, (float)(f->dbn - 4));
+    if (f->dtime < 0) f->dtime = want;
+    const float fb = pv[P_DL_FB] * 0.98f;
+    const int ping = (int)lrintf(pv[P_DL_PING]);
+    const float lpa = 1.0f - expf(-TWO_PI * 6500.0f / sr);
+    const float dm = (mix - f->dmix_s) / (float)n;
+    const int N = f->dbn;
+    for (int i = 0; i < n; i++) {
+        f->dtime += (want - f->dtime) * 0.0005f;
+        f->dmix_s += dm;
+        float rp = (float)f->dbw - f->dtime;
+        while (rp < 0) rp += (float)N;
+        int a = (int)rp; float fr = rp - (float)a; int a1 = a + 1 >= N ? 0 : a + 1;
+        float yl = f->db[0][a] + (f->db[0][a1] - f->db[0][a]) * fr;
+        float yr = f->db[1][a] + (f->db[1][a1] - f->db[1][a]) * fr;
+        f->dlpf[0] += lpa * (yl - f->dlpf[0]);
+        f->dlpf[1] += lpa * (yr - f->dlpf[1]);
+        float xl = l[i], xr = r[i];
+        if (ping) {
+            /* (the input into the left, each repeat crossing over) */
+            f->db[0][f->dbw] = tanh_s((xl + xr) * 0.5f + f->dlpf[1] * fb);
+            f->db[1][f->dbw] = tanh_s(f->dlpf[0] * fb);
+        } else {
+            f->db[0][f->dbw] = tanh_s(xl + f->dlpf[0] * fb);
+            f->db[1][f->dbw] = tanh_s(xr + f->dlpf[1] * fb);
+        }
+        f->dbw = f->dbw + 1 >= N ? 0 : f->dbw + 1;
+        float m = f->dmix_s;
+        l[i] = xl * (1.0f - m) + yl * m * 1.6f;
+        r[i] = xr * (1.0f - m) + yr * m * 1.6f;
+    }
+}
+
+/* ---------------------------------------------------------------------------------- reverb --- */
+/* pre-delay, four diffusers, eight lines fed back through a Householder matrix (two of them gently moving), damping
+   in the loop, darkness on the way out */
+static void reverb_run(kr_fx_t *f, const float *pv, float *l, float *r, int n)
+{
+    float mix = pv[P_RV_MIX];
+    if (mix <= 0.0001f && f->rmix_s <= 0.0001f) { f->rmix_s = 0; return; }
+    const float sr = f->sr, T = 0.3f + 19.7f * pv[P_RV_SIZE] * pv[P_RV_SIZE] * pv[P_RV_SIZE];
+    const float scale = 0.55f + 0.45f * clampf(T / 4.0f, 0.0f, 1.0f);
+    float len[KR_RV_LINES], g[KR_RV_LINES];
+    for (int k = 0; k < KR_RV_LINES; k++) {
+        len[k] = RV_MS[k] * 0.001f * sr * scale;
+        g[k] = powf(10.0f, -3.0f * (len[k] / sr) / T);
+    }
+    const int pre = (int)clampf(pv[P_RV_PRE] * pv[P_RV_PRE] * sr, 1.0f, (float)(f->pren - 2));
+    const float damp = 1.0f - pv[P_RV_DAMP] * 0.82f;                          /* (the loop's one-pole) */
+    const float dark = 1.0f - expf(-TWO_PI * (18000.0f * powf(0.09f, pv[P_RV_DARK])) / sr);
+    const float dm = (mix - f->rmix_s) / (float)n;
+    for (int i = 0; i < n; i++) {
+        f->rmix_s += dm;
+        f->rph = wrap1(f->rph + 0.7f / sr);
+        /* pre-delay */
+        f->pre[f->prew] = (l[i] + r[i]) * 0.5f;
+        int rp = f->prew - pre; if (rp < 0) rp += f->pren;
+        float x = f->pre[rp];
+        f->prew = f->prew + 1 >= f->pren ? 0 : f->prew + 1;
+        /* diffusion */
+        for (int k = 0; k < 4; k++) {
+            float *b = f->ap[k]; int N = f->apn[k], w = f->apw[k];
+            float d = b[w];
+            float y = -0.62f * x + d;
+            b[w] = x + 0.62f * y;
+            f->apw[k] = w + 1 >= N ? 0 : w + 1;
+            x = y;
+        }
+        /* the lines */
+        float o[KR_RV_LINES], sum = 0;
+        for (int k = 0; k < KR_RV_LINES; k++) {
+            float d = len[k];
+            if (k == 0 || k == 5) d += 6.0f * sinf(TWO_PI * (f->rph + (k ? 0.5f : 0.0f)));
+            int N = f->lnn[k];
+            if (d > (float)(N - 3)) d = (float)(N - 3);
+            float p = (float)f->lnw[k] - d;
+            while (p < 0) p += (float)N;
+            int a = (int)p; float fr = p - (float)a; int a1 = a + 1 >= N ? 0 : a + 1;
+            float y = f->ln[k][a] + (f->ln[k][a1] - f->ln[k][a]) * fr;
+            f->lnl[k] += damp * (y - f->lnl[k]);
+            o[k] = f->lnl[k] * g[k];
+            sum += o[k];
+        }
+        sum *= 2.0f / KR_RV_LINES;
+        float wl = 0, wr = 0;
+        for (int k = 0; k < KR_RV_LINES; k++) {
+            float in = o[k] - sum + x * ((k & 1) ? -0.35f : 0.35f);
+            f->ln[k][f->lnw[k]] = in;
+            f->lnw[k] = f->lnw[k] + 1 >= f->lnn[k] ? 0 : f->lnw[k] + 1;
+            if (k & 1) wr += o[k] * ((k & 2) ? -1.0f : 1.0f); else wl += o[k] * ((k & 2) ? -1.0f : 1.0f);
+        }
+        f->rlp[0] += dark * (wl - f->rlp[0]);
+        f->rlp[1] += dark * (wr - f->rlp[1]);
+        float m = f->rmix_s, dry_g = m < 0.5f ? 1.0f : 2.0f * (1.0f - m), wet_g = m < 0.5f ? 2.0f * m : 1.0f;
+        l[i] = l[i] * dry_g + f->rlp[0] * wet_g * 0.6f;
+        r[i] = r[i] * dry_g + f->rlp[1] * wet_g * 0.6f;
+    }
+}
+
+/* ---------------------------------------------------------------------------------- the lot --- */
+void kr_fx_run(kr_fx_t *f, const float *pv, float bpm, float *l, float *r, int n)
+{
+    eq_run(f, pv, l, r, n);
+    formant_run(f, pv, l, r, n);
+    dist_run(f, pv, l, r, n);
+    phaser_run(f, pv, l, r, n);
+    chorus_run(f, pv, l, r, n);
+    delay_run(f, pv, bpm, l, r, n);
+    reverb_run(f, pv, l, r, n);
+    /* the limiter: quick to come down past -1 dB, slow to let go */
+    const float att = 1.0f - expf(-1.0f / (0.0008f * f->sr)), rel = 1.0f - expf(-1.0f / (0.12f * f->sr));
+    for (int i = 0; i < n; i++) {
+        float pk = fabsf(l[i]) > fabsf(r[i]) ? fabsf(l[i]) : fabsf(r[i]);
+        float want = pk > 0.89f ? 0.89f / pk : 1.0f;
+        f->lim += (want < f->lim ? att : rel) * (want - f->lim);
+        l[i] *= f->lim; r[i] *= f->lim;
+    }
+}
