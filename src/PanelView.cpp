@@ -24,7 +24,7 @@ constexpr float R1 = 74.0f, H1 = 250.0f, R2 = R1 + H1 + G, H2 = 400.0f, R3 = R2 
 constexpr float KD = 80.0f;                      /* the knobs */
 constexpr float KS = 62.0f;                      /* the smaller ones (VOICE, the bottom row) */
 constexpr float KB = 108.0f;                     /* the cutoff */
-constexpr float LS = 21.0f;                      /* the print over the knobs, faders and keys */
+constexpr float LS = 24.0f;                      /* the print over the knobs, faders and keys */
 juce::Image *coatImg = nullptr;
 float coatScale = 0;
 } // namespace
@@ -69,6 +69,7 @@ Knob *PanelView::knob(std::function<int()> t, const juce::String &label, float x
 Button *PanelView::button(const juce::String &name, float x, float y, const juce::String &label, std::function<void()> press,
                           std::function<float()> lit, float labelSize)
 {
+    if (labelSize < 22.0f) labelSize += 1.5f;
     auto *b = new Button(name);
     owned.emplace_back(b); addAndMakeVisible(b); buttons.push_back(b);
     place(b, { (int)std::lround(x - 50), (int)std::lround(y - 50), 100, 100 });
@@ -116,9 +117,9 @@ PFader *PanelView::fader(std::function<int()> t, const juce::String &label, floa
 /* a group's name over its controls, a line each side of it */
 void PanelView::group(const juce::String &name, float x0, float x1, float y)
 {
-    auto f = Fonts::get().print(16.0f).withExtraKerningFactor(0.1f);
+    auto f = Fonts::get().print(18.0f).withExtraKerningFactor(0.1f);
     float w = juce::GlyphArrangement::getStringWidth(f, name), cx = (x0 + x1) * 0.5f;
-    texts.push_back({ { cx, y }, name, 16.0f, 1, GROUP, false, 0.1f });
+    texts.push_back({ { cx, y }, name, 18.0f, 1, GROUP, false, 0.1f });
     float ly = y - 6.0f;
     lines.push_back({ { x0, ly, cx - w * 0.5f - 10.0f, ly }, 1.4f, GROUP.withAlpha(0.8f) });
     lines.push_back({ { cx + w * 0.5f + 10.0f, ly, x1, ly }, 1.4f, GROUP.withAlpha(0.8f) });
@@ -131,7 +132,7 @@ void PanelView::section(juce::Rectangle<float> r, const juce::String &name)
     frames.push_back({ r, 0 });
     if (name.isEmpty()) return;
     /* the name at the field's top left, in copper; a click on it zooms (room for the magnifier after it) */
-    const float size = 25.0f;
+    const float size = 27.0f;
     auto font = Fonts::get().heading(size).withExtraKerningFactor(0.08f);
     float tx = r.getX() + 20.0f, ty = r.getY() + 36.0f;
     text(tx, ty, name, size, TITLE, 0, true, 0.08f);
@@ -259,9 +260,9 @@ void PanelView::build()
             }, [&P, wave] { return juce::String((int)std::lround(P.value(wave))); });
             const int lv[3] = { two ? P_O2_SAW : P_O1_SAW, two ? P_O2_WLVL : P_O1_WLVL, two ? P_O2_PULSE : P_O1_PULSE };
             const char *ln[3] = { "saw", "wave", "pulse" };
-            group("MIX", x + 30, x + 326, y + 228);
+            group("MIX", x + 30, x + 326, y + 220);
             for (int k = 0; k < 3; k++) knob(fixed(lv[k]), ln[k], x + 66 + 112.0f * (float)k, y + 310, KD);
-            group("LFO", x + 366, x + 550, y + 228);
+            group("LFO", x + 366, x + 550, y + 220);
             knob(fixed(two ? P_O2_LFO1 : P_O1_LFO1), "vibrato", x + 402, y + 310, KD, true);
             knob(fixed(two ? P_O2_LFO2 : P_O1_LFO2), "pwm", x + 514, y + 310, KD);
             x += w + G;
@@ -295,7 +296,7 @@ void PanelView::build()
         section({ x, y, X1 - x, H2 }, "COMMON");
         withParam(button("sync", x + 70, y + 140, "sync", toggle(P_SYNC), onoff(P_SYNC)), P_SYNC);
         knob(fixed(P_FM), "fm", x + 340, y + 138, KD);
-        group("AUX", x + 30, x + 250, y + 228);
+        group("AUX", x + 30, x + 250, y + 220);
         leds(fixed(P_AUX_MODE), { "noise", "ring mod" }, x + 34, y + 262, 130, 32);
         knob(fixed(P_AUX_LEVEL), "level", x + 214, y + 310, KD);
         knob(fixed(P_DRIVE), "drive", x + 340, y + 310, KD);
@@ -312,7 +313,7 @@ void PanelView::build()
         group("ROUTING", x + 20, x + 214, y + 212);
         leds(fixed(P_F_ROUTE), { "single", "serial", "parallel", "dual stereo" }, x + 22, y + 244, 190, 30);
         leds([&S] { return S.filterP(0); }, { "lp 12", "lp 24", "bp 12", "bp 24", "hp 12", "hp 24" }, x + 236, y + 74, 120, 32);
-        knob([&S] { return S.filterP(1); }, "cutoff", x + 452, y + 152, KB)->black = true;
+        knob([&S] { return S.filterP(1); }, "cutoff", x + 452, y + 146, KB)->black = true;
         knob([&S] { return S.filterP(2); }, "resonance", x + 596, y + 138, KD);
         knob([&S] { return S.filterP(3); }, "env", x + 712, y + 138, KD, true);
         knob([&S] { return S.filterP(4); }, "key", x + 828, y + 138, KD);
@@ -437,7 +438,7 @@ std::vector<PanelView::Box> PanelView::boxes() const
             float r = k->diameter * 0.5f + 16.0f;
             v.push_back({ { ctr.x - r, ctr.y - r, r * 2, r * 2 }, "knob " + k->label, 1 });
         } else if (auto *l = dynamic_cast<LedList *>(c)) {
-            auto f = Fonts::get().print(18.0f);
+            auto f = Fonts::get().print(20.5f);
             float w = 0;
             for (auto &n : l->names) w = juce::jmax(w, juce::GlyphArrangement::getStringWidth(f, n));
             auto b = l->getBounds().toFloat().reduced(0.0f, LedList::PAD);
@@ -655,7 +656,7 @@ void PanelView::paint(juce::Graphics &g)
 std::vector<kr_art::Zone> PanelView::zones() const
 {
     std::vector<kr_art::Zone> z;
-    for (auto &f : frames) if (f.kind == 0) z.push_back({ f.r, 7.0f, BOX, 0.8f });
+    for (auto &f : frames) if (f.kind == 0) z.push_back({ f.r, 7.0f, BOX, 1.35f });
     return z;
 }
 

@@ -128,7 +128,7 @@ void Knob::paint(juce::Graphics &g)
     const bool off = index() < 0;
     if (dynLabel) {
         /* (a shared knob: its name over it, printed as the panel's print is) */
-        auto f = Fonts::get().print(19.0f);
+        auto f = Fonts::get().print(21.0f);
         g.setFont(f);
         auto r = juce::Rectangle<float>(0, 0, (float)getWidth(), LABEL_H);
         g.setColour(juce::Colour(0x50000000)); g.drawText(shownLabel, r.translated(0.6f, 0.8f), juce::Justification::centredBottom, false);
@@ -247,7 +247,7 @@ void Button::mouseUp(const juce::MouseEvent &) { down = false; repaint(); }
 void LedList::paint(juce::Graphics &g)
 {
     int sel = (int)std::lround(value());
-    auto f = Fonts::get().print(18.0f);
+    auto f = Fonts::get().print(20.5f);
     g.setFont(f);
     for (int i = 0; i < names.size(); i++) {
         float y = PAD + rowH * 0.5f + rowH * (float)i;

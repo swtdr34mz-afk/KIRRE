@@ -218,7 +218,7 @@ public:
 private:
     int twinkle = 0;
     Button *button(const juce::String &name, float x, float y, const juce::String &label, std::function<void()> press,
-                   std::function<float()> lit, float labelSize = 21.0f);
+                   std::function<float()> lit, float labelSize = 23.0f);
     LedList *leds(std::function<int()> p, juce::StringArray names, float x, float y, float w, float row);
     class PFader *fader(int p, const juce::String &label, float x, float y, float h);
     class PFader *fader(std::function<int()> t, const juce::String &label, float x, float y, float h);
