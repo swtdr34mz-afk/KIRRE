@@ -2,7 +2,9 @@
  * Copyright (C) 2026 swtdr34mz (KIRRE) */
 /* The effects, in a fixed order as on the Kyra: EQ (low shelf, a sweepable mid, high shelf) -> FORMANT -> DISTORTION
  * (soft / hard rectifier, bit crusher I / II, gnasher; its rolloff, mix, level) -> PHASER (six stages) -> CHORUS /
- * FLANGER / DOUBLER / SLAPBACK -> DELAY (stereo or ping-pong) -> REVERB -> a limiter. Each reads its parameters straight
+ * FLANGER / DOUBLER / SLAPBACK -> DELAY (stereo or ping-pong) -> REVERB -> a limiter. The EQ: a low shelf, two
+ * sweepable bands with their Q, a high shelf, each band's frequency free; the reverb: stereo in, diffused, eight lines
+ * that each wander a little and diffuse again inside the loop - dense and soft. Each reads its parameters straight
  * from the patch's; one whose mix is at zero costs nothing. */
 #pragma once
 
@@ -12,7 +14,7 @@ typedef struct { float b0, b1, b2, a1, a2, z1, z2; } kr_bq_t;
 typedef struct {
     float sr;
     /* EQ */
-    kr_bq_t eq[3][2]; float eq_last[4];
+    kr_bq_t eq[4][2]; float eq_last[10];
     /* formant */
     float fs[2][2][2], fph;
     /* distortion */
@@ -24,10 +26,12 @@ typedef struct {
     /* delay */
     float *db[2]; int dbn, dbw; float dtime, dlpf[2], dmix_s;
     /* reverb */
-    float *pre; int pren, prew;
-    float *ap[4]; int apn[4], apw[4];
+    float *pre[2]; int pren, prew;
+    float *ap[8]; int apn[8], apw[8];                     /* the input's diffusers: four each side */
     float *ln[KR_RV_LINES]; int lnn[KR_RV_LINES], lnw[KR_RV_LINES]; float lnl[KR_RV_LINES];
-    float rlp[2], rph, rmix_s;
+    float *la[KR_RV_LINES]; int lan[KR_RV_LINES], law[KR_RV_LINES];   /* a diffuser inside each line */
+    float lph[KR_RV_LINES], lsn[KR_RV_LINES], lcs[KR_RV_LINES];   /* each line's own slow wander (a turning pointer) */
+    float rlp[2], rhp[2], rph, rmix_s;
     /* the limiter */
     float lim;
 } kr_fx_t;

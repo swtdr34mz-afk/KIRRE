@@ -315,7 +315,7 @@ public:
 
     /* what the shared knobs set (the select keys): SUB 1 / 2, FILTER 1 / 2, EG 1 / 2 / 3, LFO 1 / 2 / 3, the matrix
        slot, the effect */
-    int subSel = 0, fSel = 0, egSel = 0, lfoSel = 0, slotSel = 0, fxSel = 3;
+    int subSel = 0, fSel = 0, egSel = 0, lfoSel = 0, slotSel = 0, fxSel = 7;
     int subP(int k) const;                   /* k: 0 shape, 1 level, 2 octave, 3 detune */
     int filterP(int k) const;                /* 0 type, 1 cutoff, 2 resonance, 3 EG 2, 4 key */
     int egP(int k) const;                    /* 0 A, 1 D, 2 S, 3 R, 4 slope */

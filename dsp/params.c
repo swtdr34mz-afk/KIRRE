@@ -197,6 +197,12 @@ static void build(void)
     UNI(P_EQ_MIDF, "eq_midf", "EQ MID FREQUENCY", "EQ Mid Freq", 64);
     BI(P_EQ_MID, "eq_mid", "EQ MID", "EQ Mid Gain", 0);
     BI(P_EQ_HIGH, "eq_high", "EQ HIGH", "EQ High Gain", 0);
+    UNI(P_EQ_LOWF, "eq_lowf", "EQ LOW FREQUENCY", "EQ Low Freq", 65);         /* 140 Hz */
+    UNI(P_EQ_MIDQ, "eq_midq", "EQ MID Q", "EQ Mid Q", 42);
+    UNI(P_EQ_MID2F, "eq_mid2f", "EQ MID 2 FREQUENCY", "EQ Mid 2 Freq", 93);    /* 3 kHz */
+    BI(P_EQ_MID2, "eq_mid2", "EQ MID 2", "EQ Mid 2 Gain", 0);
+    UNI(P_EQ_MID2Q, "eq_mid2q", "EQ MID 2 Q", "EQ Mid 2 Q", 42);
+    UNI(P_EQ_HIGHF, "eq_highf", "EQ HIGH FREQUENCY", "EQ High Freq", 74);       /* 6 kHz */
     UNI(P_FMT_TUNE, "fmt_tune", "FORMANT TUNE", "Formant Tune", 64);
     UNI(P_FMT_GAIN, "fmt_gain", "FORMANT GAIN", "Formant Gain", 0);
     UNI(P_FMT_RATE, "fmt_rate", "FORMANT LFO RATE", "Formant LFO Rate", 40);
@@ -255,6 +261,16 @@ int kr_param_find(const char *id)
 float kr_tempo_of(float v) { return 58.0f + v * 127.0f; }
 float kr_lfo_rate_hz(float v) { return 0.1f * powf(128.0f, v); }
 
+float kr_eq_low_hz(float v) { return 30.0f * powf(20.0f, v); }
+float kr_eq_mid_hz(float v) { return 200.0f * powf(40.0f, v); }
+float kr_eq_high_hz(float v) { return 1500.0f * powf(10.6667f, v); }
+float kr_eq_q(float v) { return 0.3f * powf(26.6667f, v); }
+static void freq_text(float hz, char *out, int len)
+{
+    if (hz < 1000.0f) snprintf(out, (size_t)len, "%d Hz", (int)lrintf(hz));
+    else snprintf(out, (size_t)len, "%.1f kHz", hz / 1000.0f);
+}
+
 static void time_text(float s, char *out, int len)
 {
     if (s < 0.995f) snprintf(out, (size_t)len, "%d ms", (int)lrintf(s * 1000.0f));
@@ -285,8 +301,11 @@ void kr_value_text(int p, float v, char *out, int len)
     case P_DL_TIME: time_text(0.002f + 2.7f * v * v, out, len); return;
     case P_RV_SIZE: snprintf(out, (size_t)len, "%.1f s", 0.3f + 19.7f * v * v * v); return;
     case P_RV_PRE: time_text(1.0f * v * v, out, len); return;
-    case P_EQ_MIDF: snprintf(out, (size_t)len, "%d Hz", (int)lrintf(200.0f * powf(40.0f, v))); return;
-    case P_EQ_LOW: case P_EQ_MID: case P_EQ_HIGH: snprintf(out, (size_t)len, "%+.1f dB", kr_bip(v) * 16.0f); return;
+    case P_EQ_MIDF: case P_EQ_MID2F: freq_text(kr_eq_mid_hz(v), out, len); return;
+    case P_EQ_LOWF: freq_text(kr_eq_low_hz(v), out, len); return;
+    case P_EQ_HIGHF: freq_text(kr_eq_high_hz(v), out, len); return;
+    case P_EQ_MIDQ: case P_EQ_MID2Q: snprintf(out, (size_t)len, "Q %.2f", kr_eq_q(v)); return;
+    case P_EQ_LOW: case P_EQ_MID: case P_EQ_HIGH: case P_EQ_MID2: snprintf(out, (size_t)len, "%+.1f dB", kr_bip(v) * 18.0f); return;
     case P_DL_MIX: snprintf(out, (size_t)len, "%d %%", (int)lrintf(v * 50.0f)); return;
     case P_DST_MIX: case P_PH_MIX: case P_CH_MIX: case P_RV_MIX:
         snprintf(out, (size_t)len, "%d %%", (int)lrintf(v * 100.0f)); return;

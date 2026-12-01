@@ -27,7 +27,7 @@ VST3 for Windows, VST3 / AU / Standalone for the Mac (with an installer), VST3 /
   u. a. Wavetable-Position, Pulsbreiten, Pegel, FM, Hypersaw, Cutoffs, Resonanzen, Drive, Pan, Filter-Balance), Amount.
 - **ARPEGGIATOR:** Up, Down, Up&Down, Chord, Random über 1–3 Oktaven, 16 Patterns, Division, Gate, eigenes Tempo
   oder das der DAW, Hold.
-- **EFFECTS:** EQ, Formant, Distortion (Soft / Hard Rectifier, Bit Crusher I / II, Gnasher), Phaser, Chorus /
+- **EFFECTS:** EQ (Low-Shelf, zwei Mitten mit eigenem Q, High-Shelf, jede Frequenz frei; Tasten *eq lo* / *eq hi*), Formant, Distortion (Soft / Hard Rectifier, Bit Crusher I / II, Gnasher), Phaser, Chorus /
   Flanger / Doubler / Slapback, Delay (Stereo oder Ping-Pong, im Tempo), Reverb; ein Limiter am Ende.
 - **Stimmen:** 8, 16, 24 oder 32; Mono mit Legato-Glide, Glide, Bend Range; **MPE** (Taste *mpe*: jede Note ihr
   eigenes Pitchbend, Pressure und Slide; Bend-Bereich 12/24/48 auf der Fader-Seite).

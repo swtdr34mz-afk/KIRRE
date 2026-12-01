@@ -20,7 +20,7 @@
  *   MOD MATRIX     six slots: SOURCE, DESTINATION, AMOUNT (+-)
  *   ARPEGGIATOR    UP, DOWN, UP & DOWN, CHORD, RANDOM over 1..3 octaves, 16 patterns, the division, GATE, its own
  *                  tempo or the host's, HOLD
- *   effects        EQ, FORMANT, DISTORTION (soft / hard rectifier, bit crusher I / II, gnasher), PHASER,
+ *   effects        EQ (low shelf, two sweepable bands with their Q, high shelf; each its frequency), FORMANT, DISTORTION (soft / hard rectifier, bit crusher I / II, gnasher), PHASER,
  *                  CHORUS / FLANGER / DOUBLER / SLAPBACK, DELAY (stereo or ping-pong, synced or free), REVERB; a
  *                  limiter at the end
  *   playing        GLIDE, MONO (legato glide), BEND RANGE; MPE (each note its own bend, pressure and slide)
@@ -65,7 +65,7 @@ enum {
     /* arpeggiator */
     P_ARP_ON, P_ARP_HOLD, P_ARP_MODE, P_ARP_RANGE, P_ARP_PATTERN, P_ARP_DIV, P_ARP_GATE, P_ARP_TEMPO, P_ARP_SYNC,
     /* effects */
-    P_EQ_LOW, P_EQ_MIDF, P_EQ_MID, P_EQ_HIGH,
+    P_EQ_LOW, P_EQ_MIDF, P_EQ_MID, P_EQ_HIGH, P_EQ_LOWF, P_EQ_MIDQ, P_EQ_MID2F, P_EQ_MID2, P_EQ_MID2Q, P_EQ_HIGHF,
     P_FMT_TUNE, P_FMT_GAIN, P_FMT_RATE, P_FMT_DEPTH,
     P_DST_TYPE, P_DST_DRIVE, P_DST_TONE, P_DST_MIX, P_DST_LEVEL,
     P_PH_RATE, P_PH_DEPTH, P_PH_FB, P_PH_MIX,
@@ -163,6 +163,7 @@ int kr_arp_step(const kr_t *u);                    /* the arpeggiator's step in 
 float kr_lfo_now(const kr_t *u, int l);            /* LFO 1 / 2 / 3 (their mono phase), -1..1 */
 float kr_tempo(const kr_t *u);                     /* the tempo the arpeggiator and the synced LFOs / delay follow */
 float kr_tempo_of(float v);                        /* the TEMPO knob: 58 .. 185 BPM */
+float kr_eq_low_hz(float v), kr_eq_mid_hz(float v), kr_eq_high_hz(float v), kr_eq_q(float v);   /* the EQ's knobs */
 float kr_lfo_rate_hz(float v);                     /* the RATE knob: 0.1 .. 12.8 Hz */
 float kr_lfo_shape_at(int shape, float t);         /* an LFO shape at its phase t (S&H, random: a fixed pattern) */
 

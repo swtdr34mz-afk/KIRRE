@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.0
+
+Asked for on Discord - thanks, MichealW:
+- A far more tweakable EQ: low shelf, two sweepable mid bands each with its own Q, high shelf - every band with its own frequency (EQ LO and EQ HI on the panel, all ten on the fader page)
+- A lusher reverb: stereo in, more diffusion, eight lines that each wander slowly and diffuse again inside the loop - denser and softer tails, no metallic ring, a gentle low cut
+
 ## 0.2.0
 
 A new look, closer to real hardware:

@@ -429,14 +429,16 @@ int Shell::lfoP(int k) const
 }
 int Shell::slotP(int k) const { return P_M1_SRC + 3 * slotSel + k; }
 namespace {
-const int FXP[7][5] = { { P_EQ_LOW, P_EQ_MIDF, P_EQ_MID, P_EQ_HIGH, -1 },
+const int FXP[8][5] = { { P_EQ_LOWF, P_EQ_LOW, P_EQ_MIDF, P_EQ_MIDQ, P_EQ_MID },
+                        { P_EQ_MID2F, P_EQ_MID2Q, P_EQ_MID2, P_EQ_HIGHF, P_EQ_HIGH },
                         { P_FMT_TUNE, P_FMT_GAIN, P_FMT_RATE, P_FMT_DEPTH, -1 },
                         { P_DST_TYPE, P_DST_DRIVE, P_DST_TONE, P_DST_MIX, P_DST_LEVEL },
                         { P_PH_RATE, P_PH_DEPTH, P_PH_FB, P_PH_MIX, -1 },
                         { P_CH_MODE, P_CH_RATE, P_CH_DEPTH, P_CH_FB, P_CH_MIX },
                         { P_DL_TIME, P_DL_SYNC, P_DL_FB, P_DL_PING, P_DL_MIX },
                         { P_RV_SIZE, P_RV_PRE, P_RV_DARK, P_RV_DAMP, P_RV_MIX } };
-const char *const FXL[7][5] = { { "low", "mid freq", "mid", "high", "" },
+const char *const FXL[8][5] = { { "low freq", "low", "freq 1", "Q 1", "mid 1" },
+                                { "freq 2", "Q 2", "mid 2", "high freq", "high" },
                                 { "tune", "gain", "lfo rate", "lfo depth", "" },
                                 { "type", "drive", "rolloff", "mix", "level" },
                                 { "rate", "depth", "feedback", "mix", "" },
@@ -444,17 +446,18 @@ const char *const FXL[7][5] = { { "low", "mid freq", "mid", "high", "" },
                                 { "time", "clock", "feedback", "mode", "mix" },
                                 { "time", "pre-delay", "darkness", "damping", "mix" } };
 }
-int Shell::fxP(int k) const { return FXP[juce::jlimit(0, 6, fxSel)][juce::jlimit(0, 4, k)]; }
-juce::String Shell::fxLabel(int k) const { return FXL[juce::jlimit(0, 6, fxSel)][juce::jlimit(0, 4, k)]; }
+int Shell::fxP(int k) const { return FXP[juce::jlimit(0, 7, fxSel)][juce::jlimit(0, 4, k)]; }
+juce::String Shell::fxLabel(int k) const { return FXL[juce::jlimit(0, 7, fxSel)][juce::jlimit(0, 4, k)]; }
 bool Shell::fxInUse(int fx) const
 {
     switch (fx) {
-    case 0: return std::abs(proc.value(P_EQ_LOW) - 0.5f) > 0.01f || std::abs(proc.value(P_EQ_MID) - 0.5f) > 0.01f || std::abs(proc.value(P_EQ_HIGH) - 0.5f) > 0.01f;
-    case 1: return proc.value(P_FMT_GAIN) > 0.001f;
-    case 2: return proc.value(P_DST_MIX) > 0.001f;
-    case 3: return proc.value(P_PH_MIX) > 0.001f;
-    case 4: return proc.value(P_CH_MIX) > 0.001f;
-    case 5: return proc.value(P_DL_MIX) > 0.001f;
+    case 0: return kr_u127(proc.value(P_EQ_LOW)) != 64 || kr_u127(proc.value(P_EQ_MID)) != 64;
+    case 1: return kr_u127(proc.value(P_EQ_MID2)) != 64 || kr_u127(proc.value(P_EQ_HIGH)) != 64;
+    case 2: return proc.value(P_FMT_GAIN) > 0.001f;
+    case 3: return proc.value(P_DST_MIX) > 0.001f;
+    case 4: return proc.value(P_PH_MIX) > 0.001f;
+    case 5: return proc.value(P_CH_MIX) > 0.001f;
+    case 6: return proc.value(P_DL_MIX) > 0.001f;
     default: return proc.value(P_RV_MIX) > 0.001f;
     }
 }
@@ -486,7 +489,7 @@ juce::String Shell::context(int i) const
     if (i <= P_L3_MODE) return "lfo 3";
     if (i <= P_M6_AMT) return "matrix " + juce::String((i - P_M1_SRC) / 3 + 1);
     if (i <= P_ARP_SYNC) return "arp";
-    if (i <= P_EQ_HIGH) return "eq";
+    if (i <= P_EQ_HIGHF) return "eq";
     if (i <= P_FMT_DEPTH) return "formant";
     if (i <= P_DST_LEVEL) return "distortion";
     if (i <= P_PH_MIX) return "phaser";
