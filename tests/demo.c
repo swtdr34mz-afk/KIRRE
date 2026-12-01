@@ -155,7 +155,7 @@ int main(int argc, char **argv)
             if (k == 2) { kr_param(u, P_PH_MIX, 1.0f); kr_param(u, P_PH_FB, 1.0f); kr_param(u, P_FMT_GAIN, 1.0f); kr_param(u, P_FMT_DEPTH, 1.0f); }
             if (k == 3) { kr_param(u, P_MODE, MODE_HYPERSAW); kr_param(u, P_HS_SUB, 1); kr_param(u, P_DUAL, 1); kr_param(u, P_SYNC, 1);
                           kr_param(u, P_O2_PULSE, 1.0f); kr_param(u, P_S1_LEVEL, 1.0f); kr_param(u, P_S2_LEVEL, 1.0f); kr_param(u, P_AUX_LEVEL, 1.0f);
-                          kr_param(u, P_EQ_LOW, 1.0f); kr_param(u, P_EQ_MID, 1.0f); kr_param(u, P_EQ_HIGH, 1.0f); }
+                          kr_param(u, P_EQ_LOW, 1.0f); kr_param(u, P_EQ_MID, 1.0f); kr_param(u, P_EQ_HIGH, 1.0f); kr_param(u, P_EQ_MID2, 0.0f); kr_param(u, P_EQ_MID2Q, 1.0f); kr_param(u, P_EQ_MIDQ, 0.0f); kr_param(u, P_EQ_LOWF, 1.0f); kr_param(u, P_EQ_HIGHF, 0.0f); }
         }
         kr_note_on(u, 36, 0.9f); kr_note_on(u, 60, 0.9f); kr_note_on(u, 67, 0.9f); kr_note_on(u, 96, 0.9f);
         kr_render(u, l, r, SR);

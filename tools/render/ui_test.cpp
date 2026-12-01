@@ -50,8 +50,8 @@ int main()
         auto &sh = ed.getShell();
         sh.fSel = 1;
         check(sh.filterP(1) == P_F2_CUT, "FILTER 2 selected: the shared knobs set filter 2");
-        sh.egSel = 2; sh.lfoSel = 2; sh.slotSel = 5; sh.fxSel = 6; sh.subSel = 1;
-        check(sh.egP(4) == P_E3_SLOPE && sh.lfoP(4) == -1 && sh.slotP(2) == P_M6_AMT && sh.fxP(4) == P_RV_MIX && sh.subP(3) == P_S2_DETUNE,
+        sh.egSel = 2; sh.lfoSel = 2; sh.slotSel = 5; sh.fxSel = 7; sh.subSel = 1;
+        check(sh.egP(4) == P_E3_SLOPE && sh.lfoP(4) == -1 && sh.slotP(2) == P_M6_AMT && sh.fxP(4) == P_RV_MIX && (sh.fxSel = 1, sh.fxP(4) == P_EQ_HIGH) && sh.subP(3) == P_S2_DETUNE,
               "the select keys: EG 3, LFO 3 (no delay), slot 6, the reverb, SUB 2");
         sh.touched(P_F1_RES);
         float r0 = proc.value(P_F1_RES);

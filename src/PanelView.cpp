@@ -46,7 +46,7 @@ static float usageOf(const juce::String &what)
         { "filter 1", 0.55f }, { "filter 2", 0.35f }, { "eg amp", 0.5f }, { "eg filter", 0.55f }, { "eg aux", 0.15f },
         { "lfo 1", 0.45f }, { "lfo 2", 0.3f }, { "lfo 3", 0.1f }, { "hypersaw", 0.6f }, { "dual", 0.45f }, { "mono", 0.3f },
         { "arp on", 0.55f }, { "arp hold", 0.25f }, { "sync", 0.25f }, { "sub 1", 0.3f }, { "sub 2", 0.15f },
-        { "fx reverb", 0.5f }, { "fx delay", 0.5f }, { "fx chorus", 0.3f }, { "fx dist", 0.3f },
+        { "fx reverb", 0.5f }, { "fx delay", 0.5f }, { "fx chorus", 0.3f }, { "fx dist", 0.3f }, { "fx eq lo", 0.3f }, { "fx eq hi", 0.2f },
     };
     for (auto &u : U) if (what == u.first) return u.second;
     return 0.08f;
@@ -431,8 +431,8 @@ void PanelView::build()
         x += 800 + G;
 
         section({ x, y, X1 - x, H4 }, "EFFECTS");
-        const char *fxn[7] = { "eq", "formant", "dist", "phaser", "chorus", "delay", "reverb" };
-        for (int k = 0; k < 7; k++)
+        const char *fxn[8] = { "eq lo", "eq hi", "formant", "dist", "phaser", "chorus", "delay", "reverb" };
+        for (int k = 0; k < 8; k++)
             button(juce::String("fx ") + fxn[k], x + 52 + 88.0f * (float)(k % 4), y + (k < 4 ? 108.0f : 204.0f), fxn[k], [&S, k] { S.fxSel = k; S.touched(S.fxP(0)); },
                    [&S, k] { return S.fxSel == k ? 1.0f : S.fxInUse(k) ? 0.22f : 0.0f; }, 19.0f);
         for (int k = 0; k < 5; k++)

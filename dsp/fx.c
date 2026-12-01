@@ -22,7 +22,8 @@ static inline float wrap1(float t) { return t - floorf(t); }
 
 /* the reverb's lines (ms at their longest), its diffusers (ms) */
 static const float RV_MS[KR_RV_LINES] = { 29.7f, 37.1f, 41.1f, 43.7f, 53.3f, 59.9f, 67.7f, 73.1f };
-static const float AP_MS[4] = { 4.77f, 3.59f, 12.73f, 9.30f };
+static const float AP_MS[8] = { 4.77f, 3.59f, 12.73f, 9.30f, 4.31f, 3.93f, 11.87f, 10.12f };
+static const float LA_MS[KR_RV_LINES] = { 3.1f, 4.7f, 5.3f, 2.9f, 6.1f, 3.7f, 7.3f, 4.1f };
 
 static float *buf(int n) { return (float *)calloc((size_t)n + 4, sizeof(float)); }
 
@@ -40,11 +41,15 @@ int kr_fx_init(kr_fx_t *f, float sr)
         f->db[c] = buf(f->dbn);
         ok &= f->cb[c] && f->db[c];
     }
-    f->pre = buf(f->pren); ok &= f->pre != 0;
-    for (int k = 0; k < 4; k++) { f->apn[k] = (int)(AP_MS[k] * 0.001f * sr) + 1; f->ap[k] = buf(f->apn[k]); ok &= f->ap[k] != 0; }
-    for (int k = 0; k < KR_RV_LINES; k++) { f->lnn[k] = (int)(RV_MS[k] * 0.0012f * sr) + 16; f->ln[k] = buf(f->lnn[k]); ok &= f->ln[k] != 0; }
+    for (int c = 0; c < 2; c++) { f->pre[c] = buf(f->pren); ok &= f->pre[c] != 0; }
+    for (int k = 0; k < 8; k++) { f->apn[k] = (int)(AP_MS[k] * 0.001f * sr) + 1; f->ap[k] = buf(f->apn[k]); ok &= f->ap[k] != 0; }
+    for (int k = 0; k < KR_RV_LINES; k++) {
+        f->lnn[k] = (int)(RV_MS[k] * 0.0016f * sr) + (int)(0.0005f * sr) + 16; f->ln[k] = buf(f->lnn[k]); ok &= f->ln[k] != 0;
+        f->lan[k] = (int)(LA_MS[k] * 0.001f * sr) + 1; f->la[k] = buf(f->lan[k]); ok &= f->la[k] != 0;
+        f->lph[k] = (float)k * 0.137f; f->lsn[k] = sinf(TWO_PI * f->lph[k]); f->lcs[k] = cosf(TWO_PI * f->lph[k]);
+    }
     if (!ok) { kr_fx_free(f); return 0; }
-    for (int k = 0; k < 4; k++) f->eq_last[k] = -99.0f;
+    for (int k = 0; k < 10; k++) f->eq_last[k] = -99.0f;
     f->dtime = -1.0f;
     f->lim = 1.0f;
     return 1;
@@ -53,9 +58,9 @@ int kr_fx_init(kr_fx_t *f, float sr)
 void kr_fx_free(kr_fx_t *f)
 {
     for (int c = 0; c < 2; c++) { free(f->cb[c]); free(f->db[c]); f->cb[c] = f->db[c] = 0; }
-    free(f->pre); f->pre = 0;
-    for (int k = 0; k < 4; k++) { free(f->ap[k]); f->ap[k] = 0; }
-    for (int k = 0; k < KR_RV_LINES; k++) { free(f->ln[k]); f->ln[k] = 0; }
+    for (int c = 0; c < 2; c++) { free(f->pre[c]); f->pre[c] = 0; }
+    for (int k = 0; k < 8; k++) { free(f->ap[k]); f->ap[k] = 0; }
+    for (int k = 0; k < KR_RV_LINES; k++) { free(f->ln[k]); f->ln[k] = 0; free(f->la[k]); f->la[k] = 0; }
 }
 
 void kr_fx_clear(kr_fx_t *f)
@@ -63,26 +68,31 @@ void kr_fx_clear(kr_fx_t *f)
     for (int c = 0; c < 2; c++) {
         if (f->cb[c]) memset(f->cb[c], 0, sizeof(float) * (size_t)f->cbn);
         if (f->db[c]) memset(f->db[c], 0, sizeof(float) * (size_t)f->dbn);
-        for (int b = 0; b < 3; b++) f->eq[b][c].z1 = f->eq[b][c].z2 = 0;
+        for (int b = 0; b < 4; b++) f->eq[b][c].z1 = f->eq[b][c].z2 = 0;
+        f->rhp[c] = 0;
         f->dlp[c] = f->dhold[c] = f->ddc_x[c] = f->ddc_y[c] = 0;
         memset(f->pap[c], 0, sizeof f->pap[c]);
         f->pfb[c] = f->cfb[c] = f->dlpf[c] = f->rlp[c] = 0;
         memset(f->fs[c], 0, sizeof f->fs[c]);
     }
-    if (f->pre) memset(f->pre, 0, sizeof(float) * (size_t)f->pren);
-    for (int k = 0; k < 4; k++) if (f->ap[k]) memset(f->ap[k], 0, sizeof(float) * (size_t)f->apn[k]);
-    for (int k = 0; k < KR_RV_LINES; k++) { if (f->ln[k]) memset(f->ln[k], 0, sizeof(float) * (size_t)f->lnn[k]); f->lnl[k] = 0; }
+    for (int c = 0; c < 2; c++) if (f->pre[c]) memset(f->pre[c], 0, sizeof(float) * (size_t)f->pren);
+    for (int k = 0; k < 8; k++) if (f->ap[k]) memset(f->ap[k], 0, sizeof(float) * (size_t)f->apn[k]);
+    for (int k = 0; k < KR_RV_LINES; k++) {
+        if (f->ln[k]) memset(f->ln[k], 0, sizeof(float) * (size_t)f->lnn[k]);
+        if (f->la[k]) memset(f->la[k], 0, sizeof(float) * (size_t)f->lan[k]);
+        f->lnl[k] = 0;
+    }
     f->lim = 1.0f;
 }
 
 /* ------------------------------------------------------------------------------------- EQ --- */
-static void biquad(kr_bq_t *q, float sr, float fc, float db, int kind)
+static void biquad(kr_bq_t *q, float sr, float fc, float db, int kind, float Q)
 {
-    /* RBJ: 0 low shelf, 1 peak (Q 0.9), 2 high shelf */
+    /* RBJ: 0 low shelf, 1 peak (its Q), 2 high shelf */
     float A = powf(10.0f, db / 40.0f), w = TWO_PI * fc / sr, cw = cosf(w), sw = sinf(w);
     float b0, b1, b2, a0, a1, a2;
     if (kind == 1) {
-        float al = sw / (2.0f * 0.9f);
+        float al = sw / (2.0f * Q);
         b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A;
     } else {
         float al = sw / 2.0f * sqrtf(2.0f), sa = 2.0f * sqrtf(A) * al;
@@ -108,21 +118,24 @@ static inline float bq(kr_bq_t *q, float x)
 
 static void eq_run(kr_fx_t *f, const float *pv, float *l, float *r, int n)
 {
-    float lo = bip(pv[P_EQ_LOW]) * 16.0f, mf = 200.0f * powf(40.0f, pv[P_EQ_MIDF]), mi = bip(pv[P_EQ_MID]) * 16.0f, hi = bip(pv[P_EQ_HIGH]) * 16.0f;
-    if (lo == 0 && mi == 0 && hi == 0) return;                 /* (all at zero: bypassed) */
-    if (lo != f->eq_last[0] || mf != f->eq_last[1] || mi != f->eq_last[2] || hi != f->eq_last[3]) {
+    /* low shelf, mid 1, mid 2 (each with its Q), high shelf - a band at 0 dB is left out */
+    const float g[4] = { bip(pv[P_EQ_LOW]) * 18.0f, bip(pv[P_EQ_MID]) * 18.0f, bip(pv[P_EQ_MID2]) * 18.0f, bip(pv[P_EQ_HIGH]) * 18.0f };
+    if (g[0] == 0 && g[1] == 0 && g[2] == 0 && g[3] == 0) return;
+    const float now[10] = { g[0], g[1], g[2], g[3], pv[P_EQ_LOWF], pv[P_EQ_MIDF], pv[P_EQ_MIDQ], pv[P_EQ_MID2F], pv[P_EQ_MID2Q], pv[P_EQ_HIGHF] };
+    int changed = 0;
+    for (int k = 0; k < 10; k++) if (now[k] != f->eq_last[k]) { changed = 1; f->eq_last[k] = now[k]; }
+    if (changed) {
+        const float top = f->sr * 0.42f;
         for (int c = 0; c < 2; c++) {
-            biquad(&f->eq[0][c], f->sr, 140.0f, lo, 0);
-            biquad(&f->eq[1][c], f->sr, clampf(mf, 20.0f, f->sr * 0.4f), mi, 1);
-            biquad(&f->eq[2][c], f->sr, clampf(6000.0f, 20.0f, f->sr * 0.4f), hi, 2);
+            biquad(&f->eq[0][c], f->sr, clampf(kr_eq_low_hz(pv[P_EQ_LOWF]), 20.0f, top), g[0], 0, 0.707f);
+            biquad(&f->eq[1][c], f->sr, clampf(kr_eq_mid_hz(pv[P_EQ_MIDF]), 20.0f, top), g[1], 1, kr_eq_q(pv[P_EQ_MIDQ]));
+            biquad(&f->eq[2][c], f->sr, clampf(kr_eq_mid_hz(pv[P_EQ_MID2F]), 20.0f, top), g[2], 1, kr_eq_q(pv[P_EQ_MID2Q]));
+            biquad(&f->eq[3][c], f->sr, clampf(kr_eq_high_hz(pv[P_EQ_HIGHF]), 20.0f, top), g[3], 2, 0.707f);
         }
-        f->eq_last[0] = lo; f->eq_last[1] = mf; f->eq_last[2] = mi; f->eq_last[3] = hi;
     }
     for (int i = 0; i < n; i++) {
         float a = l[i], b = r[i];
-        if (lo != 0) { a = bq(&f->eq[0][0], a); b = bq(&f->eq[0][1], b); }
-        if (mi != 0) { a = bq(&f->eq[1][0], a); b = bq(&f->eq[1][1], b); }
-        if (hi != 0) { a = bq(&f->eq[2][0], a); b = bq(&f->eq[2][1], b); }
+        for (int k = 0; k < 4; k++) if (g[k] != 0) { a = bq(&f->eq[k][0], a); b = bq(&f->eq[k][1], b); }
         l[i] = a; r[i] = b;
     }
 }
@@ -322,68 +335,98 @@ static void delay_run(kr_fx_t *f, const float *pv, float bpm, float *l, float *r
 }
 
 /* ---------------------------------------------------------------------------------- reverb --- */
-/* pre-delay, four diffusers, eight lines fed back through a Householder matrix (two of them gently moving), damping
-   in the loop, darkness on the way out */
+/* stereo in: each side its pre-delay and four diffusers; eight lines fed back through a Householder matrix, each line
+   wandering slowly in length (no two alike) and diffusing again inside the loop (an allpass in it) - the tail dense,
+   soft, never metallic; damping in the loop, darkness and a low cut on the way out */
+static inline float lin_read(const float *b, int N, int w, float d)
+{
+    float p = (float)w - d;
+    while (p < 0) p += (float)N;
+    int a = (int)p; float fr = p - (float)a; int a1 = a + 1 >= N ? 0 : a + 1;
+    return b[a] + (b[a1] - b[a]) * fr;
+}
 static void reverb_run(kr_fx_t *f, const float *pv, float *l, float *r, int n)
 {
     float mix = pv[P_RV_MIX];
     if (mix <= 0.0001f && f->rmix_s <= 0.0001f) { f->rmix_s = 0; return; }
     const float sr = f->sr, T = 0.3f + 19.7f * pv[P_RV_SIZE] * pv[P_RV_SIZE] * pv[P_RV_SIZE];
-    const float scale = 0.55f + 0.45f * clampf(T / 4.0f, 0.0f, 1.0f);
+    /* (a longer time, a larger room: the lines grow with it) */
+    const float scale = 0.7f + 0.85f * clampf(T / 6.0f, 0.0f, 1.0f);
     float len[KR_RV_LINES], g[KR_RV_LINES];
+    const float wob = 0.00028f * sr;                         /* the wander: about a quarter of a millisecond */
     for (int k = 0; k < KR_RV_LINES; k++) {
         len[k] = RV_MS[k] * 0.001f * sr * scale;
-        g[k] = powf(10.0f, -3.0f * (len[k] / sr) / T);
+        float total = (len[k] + LA_MS[k] * 0.001f * sr) / sr;
+        g[k] = powf(10.0f, -3.0f * total / T);
     }
     const int pre = (int)clampf(pv[P_RV_PRE] * pv[P_RV_PRE] * sr, 1.0f, (float)(f->pren - 2));
-    const float damp = 1.0f - pv[P_RV_DAMP] * 0.82f;                          /* (the loop's one-pole) */
+    const float damp = 1.0f - pv[P_RV_DAMP] * 0.8f;
     const float dark = 1.0f - expf(-TWO_PI * (18000.0f * powf(0.09f, pv[P_RV_DARK])) / sr);
+    const float lowcut = expf(-TWO_PI * 90.0f / sr);
     const float dm = (mix - f->rmix_s) / (float)n;
+    static const float RATE[KR_RV_LINES] = { 0.31f, 0.47f, 0.59f, 0.37f, 0.71f, 0.43f, 0.83f, 0.53f };
+    float rot[KR_RV_LINES];
+    for (int k = 0; k < KR_RV_LINES; k++) rot[k] = TWO_PI * RATE[k] / sr;
     for (int i = 0; i < n; i++) {
         f->rmix_s += dm;
-        f->rph = wrap1(f->rph + 0.7f / sr);
-        /* pre-delay */
-        f->pre[f->prew] = (l[i] + r[i]) * 0.5f;
+        /* pre-delay, each side */
+        f->pre[0][f->prew] = l[i]; f->pre[1][f->prew] = r[i];
         int rp = f->prew - pre; if (rp < 0) rp += f->pren;
-        float x = f->pre[rp];
+        float in[2] = { f->pre[0][rp], f->pre[1][rp] };
         f->prew = f->prew + 1 >= f->pren ? 0 : f->prew + 1;
-        /* diffusion */
-        for (int k = 0; k < 4; k++) {
-            float *b = f->ap[k]; int N = f->apn[k], w = f->apw[k];
-            float d = b[w];
-            float y = -0.62f * x + d;
-            b[w] = x + 0.62f * y;
-            f->apw[k] = w + 1 >= N ? 0 : w + 1;
-            x = y;
-        }
-        /* the lines */
+        /* diffusion: four allpasses each side */
+        for (int c = 0; c < 2; c++)
+            for (int k = 0; k < 4; k++) {
+                int q = c * 4 + k;
+                float *b = f->ap[q]; int N = f->apn[q], w = f->apw[q];
+                float d = b[w], x = in[c];
+                float y = -0.7f * x + d;
+                b[w] = x + 0.7f * y;
+                f->apw[q] = w + 1 >= N ? 0 : w + 1;
+                in[c] = y;
+            }
+        /* the lines: each read where it wanders to, damped, through its own diffuser */
         float o[KR_RV_LINES], sum = 0;
         for (int k = 0; k < KR_RV_LINES; k++) {
-            float d = len[k];
-            if (k == 0 || k == 5) d += 6.0f * sinf(TWO_PI * (f->rph + (k ? 0.5f : 0.0f)));
+            /* (the wander: a pointer turned a hair each sample, kept at length one) */
+            float sn = f->lsn[k] + rot[k] * f->lcs[k], cs = f->lcs[k] - rot[k] * f->lsn[k];
+            float nrm = 1.5f - 0.5f * (sn * sn + cs * cs);
+            f->lsn[k] = sn * nrm; f->lcs[k] = cs * nrm;
+            float d = len[k] + wob * (1.0f + f->lsn[k]);
             int N = f->lnn[k];
             if (d > (float)(N - 3)) d = (float)(N - 3);
-            float p = (float)f->lnw[k] - d;
-            while (p < 0) p += (float)N;
-            int a = (int)p; float fr = p - (float)a; int a1 = a + 1 >= N ? 0 : a + 1;
-            float y = f->ln[k][a] + (f->ln[k][a1] - f->ln[k][a]) * fr;
+            float y = lin_read(f->ln[k], N, f->lnw[k], d);
             f->lnl[k] += damp * (y - f->lnl[k]);
-            o[k] = f->lnl[k] * g[k];
+            /* (the diffuser in the loop) */
+            float *ab = f->la[k]; int AN = f->lan[k], aw = f->law[k];
+            float ad = ab[aw], x = f->lnl[k];
+            float ay = -0.5f * x + ad;
+            ab[aw] = x + 0.5f * ay;
+            f->law[k] = aw + 1 >= AN ? 0 : aw + 1;
+            o[k] = ay * g[k];
             sum += o[k];
         }
         sum *= 2.0f / KR_RV_LINES;
         float wl = 0, wr = 0;
         for (int k = 0; k < KR_RV_LINES; k++) {
-            float in = o[k] - sum + x * ((k & 1) ? -0.35f : 0.35f);
-            f->ln[k][f->lnw[k]] = in;
+            /* (left into the even lines, right into the odd ones) */
+            float x = o[k] - sum + in[k & 1] * ((k & 2) ? -0.32f : 0.32f);
+            f->ln[k][f->lnw[k]] = x;
             f->lnw[k] = f->lnw[k] + 1 >= f->lnn[k] ? 0 : f->lnw[k] + 1;
-            if (k & 1) wr += o[k] * ((k & 2) ? -1.0f : 1.0f); else wl += o[k] * ((k & 2) ? -1.0f : 1.0f);
+            /* the outputs: two different sums of all the lines (wide, but never hollow in mono) */
+            static const float SL[KR_RV_LINES] = { 1, 1, -1, 1, 1, -1, 1, -1 }, SR[KR_RV_LINES] = { 1, -1, 1, 1, -1, 1, 1, -1 };
+            wl += o[k] * SL[k]; wr += o[k] * SR[k];
         }
+        wl *= 0.5f; wr *= 0.5f;
         f->rlp[0] += dark * (wl - f->rlp[0]);
         f->rlp[1] += dark * (wr - f->rlp[1]);
+        /* (no rumble: a gentle low cut on the wet) */
+        f->rhp[0] += (1.0f - lowcut) * (f->rlp[0] - f->rhp[0]);
+        f->rhp[1] += (1.0f - lowcut) * (f->rlp[1] - f->rhp[1]);
+        float outl = f->rlp[0] - f->rhp[0], outr = f->rlp[1] - f->rhp[1];
         float m = f->rmix_s, dry_g = m < 0.5f ? 1.0f : 2.0f * (1.0f - m), wet_g = m < 0.5f ? 2.0f * m : 1.0f;
-        l[i] = l[i] * dry_g + f->rlp[0] * wet_g * 0.6f;
-        r[i] = r[i] * dry_g + f->rlp[1] * wet_g * 0.6f;
+        l[i] = l[i] * dry_g + outl * wet_g * 0.75f;
+        r[i] = r[i] * dry_g + outr * wet_g * 0.75f;
     }
 }
 
