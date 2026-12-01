@@ -80,6 +80,7 @@ static void build(void)
     UNI(P_FM, "fm", "FM", "FM Osc2>Osc1", 0);
     CH(P_AUX_MODE, "aux_mode", "AUX MODE", "Aux Mode", AUXM, AUX_NOISE);
     UNI(P_AUX_LEVEL, "aux_level", "AUX LEVEL", "Aux Level", 0);
+    UNI(P_NOISE_HP, "noise_hp", "NOISE HIGH PASS", "Noise HighPass", 0);
 
     CHN(P_O1_TUNE, "o1_tune", "OSC 1 TUNE", "Osc 1 Tune", SEMIS, 49, 24);
     CHN(P_O1_WAVE, "o1_wave", "OSC 1 WAVE", "Osc 1 Wave", WAVES, KR_NWAVE, 16);
@@ -262,6 +263,7 @@ float kr_tempo_of(float v) { return 58.0f + v * 127.0f; }
 float kr_lfo_rate_hz(float v) { return 0.1f * powf(128.0f, v); }
 
 float kr_eq_low_hz(float v) { return 30.0f * powf(20.0f, v); }
+float kr_noise_hp_hz(float v) { return 20.0f * powf(400.0f, v); }
 float kr_eq_mid_hz(float v) { return 200.0f * powf(40.0f, v); }
 float kr_eq_high_hz(float v) { return 1500.0f * powf(10.6667f, v); }
 float kr_eq_q(float v) { return 0.3f * powf(26.6667f, v); }
@@ -303,6 +305,7 @@ void kr_value_text(int p, float v, char *out, int len)
     case P_RV_PRE: time_text(1.0f * v * v, out, len); return;
     case P_EQ_MIDF: case P_EQ_MID2F: freq_text(kr_eq_mid_hz(v), out, len); return;
     case P_EQ_LOWF: freq_text(kr_eq_low_hz(v), out, len); return;
+    case P_NOISE_HP: if (v < 0.004f) { snprintf(out, (size_t)len, "off"); return; } freq_text(kr_noise_hp_hz(v), out, len); return;
     case P_EQ_HIGHF: freq_text(kr_eq_high_hz(v), out, len); return;
     case P_EQ_MIDQ: case P_EQ_MID2Q: snprintf(out, (size_t)len, "Q %.2f", kr_eq_q(v)); return;
     case P_EQ_LOW: case P_EQ_MID: case P_EQ_HIGH: case P_EQ_MID2: snprintf(out, (size_t)len, "%+.1f dB", kr_bip(v) * 18.0f); return;

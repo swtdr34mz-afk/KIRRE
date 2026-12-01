@@ -36,7 +36,7 @@ extern "C" {
 
 enum {
     /* voice */
-    P_MODE, P_DUAL, P_DUAL_DET, P_PANORAMA, P_MONO, P_GLIDE, P_BEND, P_SYNC, P_FM, P_AUX_MODE, P_AUX_LEVEL,
+    P_MODE, P_DUAL, P_DUAL_DET, P_PANORAMA, P_MONO, P_GLIDE, P_BEND, P_SYNC, P_FM, P_AUX_MODE, P_AUX_LEVEL, P_NOISE_HP,
     /* OSC 1 */
     P_O1_TUNE, P_O1_WAVE, P_O1_PW, P_O1_SAW, P_O1_WLVL, P_O1_PULSE, P_O1_LFO1, P_O1_LFO2,
     /* OSC 2 */
@@ -95,7 +95,7 @@ int kr_param_find(const char *id);       /* -1: none */
 void kr_value_text(int p, float v, char *out, int len);
 static inline int kr_u127(float v) { int i = (int)(v * 127.0f + 0.5f); return i < 0 ? 0 : i > 127 ? 127 : i; }
 static inline float kr_from127(int i) { return (float)i / 127.0f; }
-static inline float kr_bip(float v) { return (float)(kr_u127(v) - 64) / 64.0f; }      /* -1 .. +0.984 */
+static inline float kr_bip(float v) { int d = kr_u127(v) - 64; return d < 0 ? (float)d / 64.0f : (float)d / 63.0f; }   /* -1 .. 0 .. +1 (both ends reached) */
 static inline float kr_from_bip(int i) { return (float)(i + 64) / 127.0f; }
 
 /* the choices */
@@ -124,6 +124,7 @@ extern const float KR_SYNC_BEATS[KR_NSYNC];
 #define KR_NFAMILY 8
 const char *kr_wave_name(int w);                    /* "FM 07" */
 const char *kr_family_name(int f);                  /* "FM" */
+float kr_noise_hp_hz(float v);                      /* NOISE HIGH PASS: its corner (20 Hz .. 8 kHz) */
 void kr_tables_init(void);                          /* (once, before kr_new; kr_new calls it too) */
 /* the wave as the display draws it: n points of one cycle, -1..1 */
 void kr_wave_shape(int w, float *out, int n);

@@ -20,7 +20,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout KrProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     std::vector<float> def((size_t)KR_NPARAM);
-    kr_preset_values(1, def.data());          /* (a new instance opens with the first patch after INIT) */
+    kr_preset_values(0, def.data());          /* (the defaults: INIT - a reset knob goes to INIT's value, effects off) */
     for (int i = 0; i < KR_NPARAM; i++) {
         const kr_param_t *d = kr_param_info(i);
         juce::ParameterID id{ d->id, 1 };
@@ -51,11 +51,10 @@ KrProcessor::KrProcessor()
     for (auto &k : keyDown) k.store(false);
     { static std::once_flag once; std::call_once(once, [] { kr_tables_init(); }); }
     engine = kr_new(44100.0f);
-    program = 1;
     uiScale.store(lastScale());
     uiPalette.store(lastPalette());
     loadUserPresets();
-    snapshotStored();
+    setCurrentProgram(1);   /* (a new instance opens with the first patch after INIT) */
 }
 
 static juce::File settingsFile()

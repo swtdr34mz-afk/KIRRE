@@ -306,6 +306,14 @@ static void delay_run(kr_fx_t *f, const float *pv, float bpm, float *l, float *r
     const float fb = pv[P_DL_FB] * 0.98f;
     const int ping = (int)lrintf(pv[P_DL_PING]);
     const float lpa = 1.0f - expf(-TWO_PI * 6500.0f / sr);
+    /* ping-pong: the repeats start on the left, the right ones a feedback quieter - balanced here, so the
+       echoes sit as loud on each side (pairs: left, right, then the next pair a feedback lower) */
+    float pgl = 1.0f, pgr = 1.0f;
+    if (ping) {
+        const float g = fb > 0.35f ? fb : 0.35f;
+        pgl = sqrtf((1.0f + fb * fb) / (1.0f + fb * fb / (g * g)));
+        pgr = pgl / g;
+    }
     const float dm = (mix - f->dmix_s) / (float)n;
     const int N = f->dbn;
     for (int i = 0; i < n; i++) {
@@ -329,8 +337,8 @@ static void delay_run(kr_fx_t *f, const float *pv, float bpm, float *l, float *r
         }
         f->dbw = f->dbw + 1 >= N ? 0 : f->dbw + 1;
         float m = f->dmix_s;
-        l[i] = xl * (1.0f - m) + yl * m * 1.6f;
-        r[i] = xr * (1.0f - m) + yr * m * 1.6f;
+        l[i] = xl * (1.0f - m) + yl * m * 1.6f * pgl;
+        r[i] = xr * (1.0f - m) + yr * m * 1.6f * pgr;
     }
 }
 

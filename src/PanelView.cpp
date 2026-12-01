@@ -325,11 +325,12 @@ void PanelView::build()
 
         section({ x, y, X1 - x, H2 }, "COMMON");
         withParam(button("sync", x + 70, y + 140, "sync", toggle(P_SYNC), onoff(P_SYNC)), P_SYNC);
+        knob(fixed(P_DRIVE), "drive", x + 214, y + 138, KD);
         knob(fixed(P_FM), "fm", x + 340, y + 138, KD);
-        group("AUX", x + 30, x + 250, y + 220);
+        group("AUX", x + 30, x + 390, y + 220);
         leds(fixed(P_AUX_MODE), { "noise", "ring mod" }, x + 34, y + 262, 130, 32);
         knob(fixed(P_AUX_LEVEL), "level", x + 214, y + 310, KD);
-        knob(fixed(P_DRIVE), "drive", x + 340, y + 310, KD);
+        knob(fixed(P_NOISE_HP), "noise hp", x + 340, y + 310, KD);
     }
 
     /* ================================================================ row 3: FILTERS, ENVELOPES, LFO, AMP */

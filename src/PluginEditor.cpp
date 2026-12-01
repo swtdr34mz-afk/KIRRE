@@ -471,7 +471,7 @@ juce::String Shell::context(int i) const
     if ((i == P_L1_RATE && proc.value(P_L1_SYNC) > 0.5f) || (i == P_L2_RATE && proc.value(P_L2_SYNC) > 0.5f) || (i == P_L3_RATE && proc.value(P_L3_SYNC) > 0.5f)) return "synced";
     if ((i == P_HS_INT || i == P_HS_SPREAD || i == P_HS_SUB) && !on(P_MODE)) return "hypersaw off";
     if ((i >= P_F2_TYPE && i <= P_F2_KEY) && (int)std::lround(proc.value(P_F_ROUTE)) == FR_SINGLE) return "routing single";
-    if (i <= P_AUX_LEVEL) return "voice";
+    if (i <= P_NOISE_HP) return "voice";
     if (i <= P_O1_LFO2) return "osc 1";
     if (i <= P_O2_LFO2) return "osc 2";
     if (i <= P_S1_DETUNE) return "sub 1";
