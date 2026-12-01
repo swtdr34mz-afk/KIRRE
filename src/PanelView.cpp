@@ -24,10 +24,33 @@ constexpr float R1 = 74.0f, H1 = 250.0f, R2 = R1 + H1 + G, H2 = 400.0f, R3 = R2 
 constexpr float KD = 80.0f;                      /* the knobs */
 constexpr float KS = 62.0f;                      /* the smaller ones (VOICE, the bottom row) */
 constexpr float KB = 108.0f;                     /* the cutoff */
-constexpr float LS = 21.0f;                      /* the print over the knobs, faders and keys */
+constexpr float LS = 24.0f;                      /* the print over the knobs, faders and keys */
 juce::Image *coatImg = nullptr;
 float coatScale = 0;
 } // namespace
+
+/* ten years, an hour a week: how much each knob and key was used (the rest: a little) */
+static float usageOf(const juce::String &what)
+{
+    static const std::pair<const char *, float> U[] = {
+        { "cutoff", 1.0f }, { "volume", 0.85f }, { "resonance", 0.85f }, { "env", 0.6f }, { "wavetable", 0.7f }, { "glide", 0.35f },
+        { "rate", 0.6f }, { "intensity", 0.6f }, { "spread", 0.55f }, { "drive", 0.5f }, { "saw", 0.45f }, { "wave", 0.45f },
+        { "pulse", 0.4f }, { "width", 0.42f }, { "detune", 0.45f }, { "fm", 0.35f }, { "level", 0.35f }, { "shape", 0.4f },
+        { "tune", 0.3f }, { "vibrato", 0.22f }, { "pwm", 0.2f }, { "key", 0.22f }, { "lfo 2", 0.3f }, { "lfo 3", 0.12f },
+        { "balance", 0.15f }, { "velocity", 0.12f }, { "delay", 0.2f }, { "clock", 0.12f }, { "pan", 0.06f }, { "tremolo", 0.05f },
+        { "auto pan", 0.05f }, { "source", 0.12f }, { "target", 0.12f }, { "amount", 0.18f }, { "mode", 0.2f }, { "range", 0.12f },
+        { "pattern", 0.25f }, { "division", 0.2f }, { "gate", 0.3f }, { "tempo", 0.3f }, { "bend", 0.04f }, { "voices", 0.02f },
+        { "fx 1", 0.35f }, { "fx 2", 0.3f }, { "fx 3", 0.25f }, { "fx 4", 0.45f }, { "fx 5", 0.2f },
+        /* keys */
+        { "patch dec", 0.9f }, { "patch inc", 1.0f }, { "patch write", 0.35f }, { "patch compare", 0.15f }, { "patch faders", 0.05f },
+        { "filter 1", 0.55f }, { "filter 2", 0.35f }, { "eg amp", 0.5f }, { "eg filter", 0.55f }, { "eg aux", 0.15f },
+        { "lfo 1", 0.45f }, { "lfo 2", 0.3f }, { "lfo 3", 0.1f }, { "hypersaw", 0.6f }, { "dual", 0.45f }, { "mono", 0.3f },
+        { "arp on", 0.55f }, { "arp hold", 0.25f }, { "sync", 0.25f }, { "sub 1", 0.3f }, { "sub 2", 0.15f },
+        { "fx reverb", 0.5f }, { "fx delay", 0.5f }, { "fx chorus", 0.3f }, { "fx dist", 0.3f },
+    };
+    for (auto &u : U) if (what == u.first) return u.second;
+    return 0.08f;
+}
 
 void kr_ui::releasePanelImages() { delete coatImg; coatImg = nullptr; coatScale = 0; }
 
@@ -56,6 +79,10 @@ Knob *PanelView::knob(std::function<int()> t, const juce::String &label, float x
     place(k, { (int)std::lround(x - (float)w * 0.5f), (int)std::lround(y - (float)size * 0.5f) - extra, w, size + extra });
     k->dynLabel = std::move(dyn);
     if (k->dynLabel) k->label = label;
+    /* (each knob its own: no two alike, even with the same name) */
+    k->reseed((juce::uint32)label.hashCode() * 2654435761u ^ (juce::uint32)(x * 73.0f) * 19349663u ^ (juce::uint32)(y * 31.0f));
+    k->wear = usageOf(label);
+    wearAt.push_back({ { x, y }, k->wear, d * 0.5f });
     dots.push_back({ { x, y }, d * 0.5f + 5.0f, steps, centreDot });
     if (label.isNotEmpty() && !k->dynLabel) text(x, y - d * 0.5f - 24.0f, label, LS, PRINT);
     if (centreDot) {
@@ -69,11 +96,15 @@ Knob *PanelView::knob(std::function<int()> t, const juce::String &label, float x
 Button *PanelView::button(const juce::String &name, float x, float y, const juce::String &label, std::function<void()> press,
                           std::function<float()> lit, float labelSize)
 {
+    if (labelSize < 22.0f) labelSize += 1.5f;
     auto *b = new Button(name);
     owned.emplace_back(b); addAndMakeVisible(b); buttons.push_back(b);
     place(b, { (int)std::lround(x - 50), (int)std::lround(y - 50), 100, 100 });
     b->onPress = std::move(press);
     b->lit = std::move(lit);
+    b->wear = usageOf(name);
+    b->seed ^= (juce::uint32)(x * 97.0f) * 2246822519u;
+    wearAt.push_back({ { x, y + Button::KEY_DY }, b->wear, 30.0f });
     if (label.isNotEmpty()) text(x, y + Button::LED_DY - 17.0f, label, labelSize, PRINT);
     return b;
 }
@@ -116,9 +147,9 @@ PFader *PanelView::fader(std::function<int()> t, const juce::String &label, floa
 /* a group's name over its controls, a line each side of it */
 void PanelView::group(const juce::String &name, float x0, float x1, float y)
 {
-    auto f = Fonts::get().print(16.0f).withExtraKerningFactor(0.1f);
+    auto f = Fonts::get().print(18.0f).withExtraKerningFactor(0.1f);
     float w = juce::GlyphArrangement::getStringWidth(f, name), cx = (x0 + x1) * 0.5f;
-    texts.push_back({ { cx, y }, name, 16.0f, 1, GROUP, false, 0.1f });
+    texts.push_back({ { cx, y }, name, 18.0f, 1, GROUP, false, 0.1f });
     float ly = y - 6.0f;
     lines.push_back({ { x0, ly, cx - w * 0.5f - 10.0f, ly }, 1.4f, GROUP.withAlpha(0.8f) });
     lines.push_back({ { cx + w * 0.5f + 10.0f, ly, x1, ly }, 1.4f, GROUP.withAlpha(0.8f) });
@@ -131,7 +162,7 @@ void PanelView::section(juce::Rectangle<float> r, const juce::String &name)
     frames.push_back({ r, 0 });
     if (name.isEmpty()) return;
     /* the name at the field's top left, in copper; a click on it zooms (room for the magnifier after it) */
-    const float size = 25.0f;
+    const float size = 27.0f;
     auto font = Fonts::get().heading(size).withExtraKerningFactor(0.08f);
     float tx = r.getX() + 20.0f, ty = r.getY() + 36.0f;
     text(tx, ty, name, size, TITLE, 0, true, 0.08f);
@@ -259,9 +290,9 @@ void PanelView::build()
             }, [&P, wave] { return juce::String((int)std::lround(P.value(wave))); });
             const int lv[3] = { two ? P_O2_SAW : P_O1_SAW, two ? P_O2_WLVL : P_O1_WLVL, two ? P_O2_PULSE : P_O1_PULSE };
             const char *ln[3] = { "saw", "wave", "pulse" };
-            group("MIX", x + 30, x + 326, y + 228);
+            group("MIX", x + 30, x + 326, y + 220);
             for (int k = 0; k < 3; k++) knob(fixed(lv[k]), ln[k], x + 66 + 112.0f * (float)k, y + 310, KD);
-            group("LFO", x + 366, x + 550, y + 228);
+            group("LFO", x + 366, x + 550, y + 220);
             knob(fixed(two ? P_O2_LFO1 : P_O1_LFO1), "vibrato", x + 402, y + 310, KD, true);
             knob(fixed(two ? P_O2_LFO2 : P_O1_LFO2), "pwm", x + 514, y + 310, KD);
             x += w + G;
@@ -295,7 +326,7 @@ void PanelView::build()
         section({ x, y, X1 - x, H2 }, "COMMON");
         withParam(button("sync", x + 70, y + 140, "sync", toggle(P_SYNC), onoff(P_SYNC)), P_SYNC);
         knob(fixed(P_FM), "fm", x + 340, y + 138, KD);
-        group("AUX", x + 30, x + 250, y + 228);
+        group("AUX", x + 30, x + 250, y + 220);
         leds(fixed(P_AUX_MODE), { "noise", "ring mod" }, x + 34, y + 262, 130, 32);
         knob(fixed(P_AUX_LEVEL), "level", x + 214, y + 310, KD);
         knob(fixed(P_DRIVE), "drive", x + 340, y + 310, KD);
@@ -312,7 +343,7 @@ void PanelView::build()
         group("ROUTING", x + 20, x + 214, y + 212);
         leds(fixed(P_F_ROUTE), { "single", "serial", "parallel", "dual stereo" }, x + 22, y + 244, 190, 30);
         leds([&S] { return S.filterP(0); }, { "lp 12", "lp 24", "bp 12", "bp 24", "hp 12", "hp 24" }, x + 236, y + 74, 120, 32);
-        knob([&S] { return S.filterP(1); }, "cutoff", x + 452, y + 152, KB)->black = true;
+        knob([&S] { return S.filterP(1); }, "cutoff", x + 452, y + 146, KB)->black = true;
         knob([&S] { return S.filterP(2); }, "resonance", x + 596, y + 138, KD);
         knob([&S] { return S.filterP(3); }, "env", x + 712, y + 138, KD, true);
         knob([&S] { return S.filterP(4); }, "key", x + 828, y + 138, KD);
@@ -437,7 +468,7 @@ std::vector<PanelView::Box> PanelView::boxes() const
             float r = k->diameter * 0.5f + 16.0f;
             v.push_back({ { ctr.x - r, ctr.y - r, r * 2, r * 2 }, "knob " + k->label, 1 });
         } else if (auto *l = dynamic_cast<LedList *>(c)) {
-            auto f = Fonts::get().print(18.0f);
+            auto f = Fonts::get().print(20.5f);
             float w = 0;
             for (auto &n : l->names) w = juce::jmax(w, juce::GlyphArrangement::getStringWidth(f, n));
             auto b = l->getBounds().toFloat().reduced(0.0f, LedList::PAD);
@@ -532,6 +563,16 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
     /* the walnut cheeks */
     kr_art::wood(g, { 0, 0, CH, H }, 0x7A11u, true);
     kr_art::wood(g, { W - CH, 0, CH, H }, 0x7A22u, false);
+    {
+        /* ten years of hands resting on the cheeks: the oil worn lighter and smoother there, a dent or two */
+        auto rest = [&g](juce::Point<float> c, float rx, float ry) {
+            juce::ColourGradient wr(Colour(0x30d8b48a), c.x, c.y, Colour(0x00d8b48a), c.x + rx, c.y, true);
+            g.setGradientFill(wr); g.fillEllipse(c.x - rx, c.y - ry, rx * 2, ry * 2);
+        };
+        rest({ 38, 980 }, 34, 190); rest({ W - 36, 520 }, 32, 150);
+        g.setColour(Colour(0x50140b05)); g.fillEllipse(22, 612, 5, 2.5f); g.fillEllipse(W - 48, 1102, 4, 2);
+        g.setColour(Colour(0x30ffe0c0)); g.drawLine(23, 611.5f, 26, 611.5f, 0.5f);
+    }
     if (xmas) {
     /* a breath of snow: along the bottom edge, in the corners, where nothing is printed */
     kr_art::snow(g, { 1240, H - 34, 860, 30 }, 0x5A0u, 1);
@@ -554,6 +595,28 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
         }
     }
     for (auto &l : lines) { g.setColour(l.c); g.drawLine(l.l, l.w); }
+    /* dust: it gathers along the lower inside edge of the fields and in their corners */
+    {
+        juce::Random rd(0xD057);
+        for (auto &f : frames) {
+            if (f.kind != 0) continue;
+            for (int q = 0; q < (int)(f.r.getWidth() * 0.16f); q++) {
+                float x = f.r.getX() + 4.0f + rd.nextFloat() * (f.r.getWidth() - 8.0f);
+                float y = f.r.getBottom() - 2.0f - std::pow(rd.nextFloat(), 3.0f) * 14.0f;
+                g.setColour(Colour::greyLevel(0.72f + 0.15f * rd.nextFloat()).withAlpha(0.18f + 0.3f * rd.nextFloat()));
+                float sz = 0.5f + rd.nextFloat() * rd.nextFloat() * 1.4f;
+                g.fillEllipse(x, y, sz, sz * 0.8f);
+            }
+            for (int corner = 0; corner < 4; corner++)
+                for (int q = 0; q < 14; q++) {
+                    float cx = corner & 1 ? f.r.getRight() - 3.0f : f.r.getX() + 3.0f, cy = corner & 2 ? f.r.getBottom() - 3.0f : f.r.getY() + 3.0f;
+                    float a = rd.nextFloat() * 1.57f, rr = std::pow(rd.nextFloat(), 2.0f) * 16.0f;
+                    float px = cx + (corner & 1 ? -1.0f : 1.0f) * std::cos(a) * rr, py = cy + (corner & 2 ? -1.0f : 1.0f) * std::sin(a) * rr;
+                    g.setColour(Colour::greyLevel(0.7f).withAlpha(0.2f + 0.25f * rd.nextFloat()));
+                    g.fillEllipse(px, py, 0.7f, 0.6f);
+                }
+        }
+    }
     /* the faders' slots: cut into the box, a scale printed beside each, rubbed thin where the thumbs go */
     {
         juce::Random rnd(0x5107u);
@@ -582,7 +645,7 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
             bool major = q == 0 || q == n - 1 || (d.centre && n == 21 && q == 10);
             float r0 = d.r + 1.0f, r1 = d.r + (major ? 11.0f : 7.0f);
             float sx = std::sin(a), sy = -std::cos(a);
-            g.setColour(SCALE); g.drawLine(d.c.x + sx * r0, d.c.y + sy * r0, d.c.x + sx * r1, d.c.y + sy * r1, major ? 2.0f : 1.3f);
+            g.setColour(SCALE.withAlpha(major ? 0.85f : 0.55f)); g.drawLine(d.c.x + sx * r0, d.c.y + sy * r0, d.c.x + sx * r1, d.c.y + sy * r1, major ? 1.8f : 1.1f);
         }
     }
     /* the print: white ink on the lacquer, a hair of shadow */
@@ -590,11 +653,26 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
         auto font = (t.bold ? F.heading(t.size) : F.print(t.size)).withExtraKerningFactor(t.kern);
         float w = juce::GlyphArrangement::getStringWidth(font, t.s);
         float x = t.just == 1 ? t.at.x - w * 0.5f : t.just == 2 ? t.at.x - w : t.at.x;
+        /* ten years: print next to the busiest controls rubbed thin by fingers (in places, never all of it) */
+        float rub = 0.0f;
+        for (auto &wa : wearAt) {
+            if (wa.w < 0.45f) continue;
+            float dx = (x + w * 0.5f) - wa.c.x, dy = t.at.y - 8.0f - wa.c.y, reach = wa.r + 40.0f;
+            float d2 = dx * dx + dy * dy;
+            if (d2 < reach * reach) rub = juce::jmax(rub, (wa.w - 0.45f) / 0.55f * (1.0f - std::sqrt(d2) / reach));
+        }
         g.setFont(font);
-        g.setColour(Colour(0x50000000));
+        g.setColour(Colour(0x50000000).withMultipliedAlpha(1.0f - 0.5f * rub));
         g.drawSingleLineText(t.s, (int)std::lround(x + 0.6f), (int)std::lround(t.at.y + 0.8f));
-        g.setColour(t.c);
+        g.setColour(t.c.withMultipliedAlpha(1.0f - 0.28f * rub));
         g.drawSingleLineText(t.s, (int)std::lround(x), (int)std::lround(t.at.y));
+        if (rub > 0.05f) {
+            /* (worn through: little gaps in the ink, the box's colour showing) */
+            juce::Random rr((juce::int64)(t.s.hashCode() ^ (int)x));
+            g.setColour(BOX.withAlpha(0.85f));
+            for (int q = 0; q < (int)(rub * 14.0f); q++)
+                g.fillEllipse(x + rr.nextFloat() * w, t.at.y - t.size * 0.9f * rr.nextFloat(), 0.8f + rr.nextFloat() * 1.4f, 0.6f + rr.nextFloat());
+        }
     }
     /* four screws at the panel's corners, the scratches a screwdriver left */
     kr_art::screw(g, { CH + 16, 16 }, 6.0f, 0xA11u, false);
@@ -655,7 +733,7 @@ void PanelView::paint(juce::Graphics &g)
 std::vector<kr_art::Zone> PanelView::zones() const
 {
     std::vector<kr_art::Zone> z;
-    for (auto &f : frames) if (f.kind == 0) z.push_back({ f.r, 7.0f, BOX, 0.8f });
+    for (auto &f : frames) if (f.kind == 0) z.push_back({ f.r, 7.0f, BOX, 1.35f });
     return z;
 }
 
