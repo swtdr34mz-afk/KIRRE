@@ -23,6 +23,7 @@ typedef struct {
     float pitch, target;                 /* semitones (glide) */
     float ph1, ph2, phs1, phs2, hs[6], hss[2];
     ladder_t f1, f2r;                    /* f2r: filter 2 (or the right side's) */
+    float nhp[2];                        /* the noise's high pass (two poles) */
     env_t e1, e2, e3;
     float lph[3], lsa[3], lsb[3], lval[3];
     float since;                         /* seconds since the key (the LFOs' delay) */
@@ -95,7 +96,7 @@ static inline float sqr_bl(float t, float dt, float pw)
     y += blep(t, dt);
     float t2 = t - pw; if (t2 < 0) t2 += 1.0f;
     y -= blep(t2, dt);
-    return y;
+    return y - (2.0f * pw - 1.0f);      /* (no DC: a narrow pulse or a 25 % sub no longer thumps at the note's start) */
 }
 /* (a triangle with its corners rounded by integrating the square) */
 static inline float tri_bl(float t) { return 1.0f - 4.0f * fabsf(t - 0.5f); }
@@ -400,6 +401,8 @@ static void voice_render(kr_t *s, voice_t *v, float *l, float *r, int n)
     const float *ta2 = kr_wt[wa2][kr_wt_level(inc2)], *tb2 = kr_wt[wb2][kr_wt_level(inc2)];
     const int need_w2 = lv_w2 > 0.0f || fm > 0.0f;
     const int sync = ch(s, P_SYNC), aux_ring = ch(s, P_AUX_MODE) == AUX_RING;
+    const int nhp_on = u(s, P_NOISE_HP) >= 0.004f;
+    const float nhp_a = nhp_on ? 1.0f - expf(-TWO_PI * kr_noise_hp_hz(u(s, P_NOISE_HP)) / s->sr) : 0.0f;
     const int sh1 = ch(s, P_S1_SHAPE), sh2 = ch(s, P_S2_SHAPE);
     /* the hypersaw: six saws round OSC 1's pitch */
     const int hyper = ch(s, P_MODE) == MODE_HYPERSAW;
@@ -491,7 +494,17 @@ static void voice_render(kr_t *s, voice_t *v, float *l, float *r, int n)
         v->phs2 = wrap1(v->phs2 + incs2);
         /* AUX: noise or the ring */
         float aux = 0;
-        if (lv_aux > 0) aux = lv_aux * (aux_ring ? o1 * o2 * 1.2f : (frand(&v->rnd) * 2.0f - 1.0f) * 0.8f);
+        if (lv_aux > 0) {
+            if (aux_ring) aux = lv_aux * o1 * o2 * 1.2f;
+            else {
+                float nz = (frand(&v->rnd) * 2.0f - 1.0f) * 0.8f;
+                if (nhp_on) {   /* NOISE HIGH PASS: 12 dB, the lows taken out (for stacking noise on a sound) */
+                    v->nhp[0] += nhp_a * (nz - v->nhp[0]); nz -= v->nhp[0];
+                    v->nhp[1] += nhp_a * (nz - v->nhp[1]); nz -= v->nhp[1];
+                }
+                aux = lv_aux * nz;
+            }
+        }
         float x = (o1 + o2 + sub + aux) * 0.42f;
         /* DRIVE into the ladders */
         x = fast_tanh(x * dgain) * dnorm;
@@ -552,6 +565,7 @@ static void voice_start(kr_t *s, voice_t *v, int chn, int note, float vel, int s
             v->gain = 0;
             v->pl = v->pr = 0.7071f;
             memset(&v->f1, 0, sizeof v->f1); memset(&v->f2r, 0, sizeof v->f2r);
+            v->nhp[0] = v->nhp[1] = 0;
             v->e1.lvl = 0; v->e2.lvl = 0; v->e3.lvl = 0;
             /* (free-running: every voice its own phases) */
             v->ph1 = frand(&v->rnd); v->ph2 = frand(&v->rnd); v->phs1 = frand(&v->rnd); v->phs2 = frand(&v->rnd);

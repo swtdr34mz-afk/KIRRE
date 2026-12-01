@@ -1,5 +1,13 @@
 # Changes
 
+## 0.3.2
+Thanks MichealW for the careful listening and the report:
+- PAN now reaches fully right too: hard right left a faint trace on the left side (the same for every bipolar knob, now -100 .. +100 % both ways).
+- The ping-pong delay no longer leans left: its repeats started on the left and the right ones came quieter - now both sides get them equally loud.
+- The pulse waves (and the 25 % pulse sub) without their DC: no more low thump under chords, especially with narrow pulse widths and PWM.
+- New: NOISE HP in the COMMON section - a high pass on the noise (off, 20 Hz .. 8 kHz, 12 dB), to keep the lows out when stacking noise on a sound. DRIVE moved up next to FM.
+- Double-clicking a knob (or a host's reset) now returns it to INIT's value, so an effect's MIX goes to off - before, it went back to the first patch's settings (the reverb back to about 20 %). A new instance still opens with Kirre Wall.
+
 ## 0.3.1
 - Fix: the patch Dual Stereo Sweep no longer leans to the left - its two filters (one left, one right) now sit at the same level. (Thanks MichealW for the report!)
 

@@ -175,7 +175,7 @@ void Palette::layout(float width, float height)
                     F(P_S1_DETUNE, "detune"), L(P_S2_SHAPE, "sub 2", { "saw", "square", "pulse", "tri" }), F(P_S2_LEVEL, "level"),
                     L(P_S2_OCT, "oct", { "root", "-1" }), F(P_S2_DETUNE, "detune") } },
         { "HYPERSAW / COMMON", { F(P_HS_INT, "intensity"), F(P_HS_SPREAD, "spread"), L(P_HS_SUB, "hs sub", OFFON), L(P_SYNC, "sync", OFFON),
-                                 F(P_FM, "fm"), L(P_AUX_MODE, "aux", { "noise", "ring" }), F(P_AUX_LEVEL, "aux lvl") } },
+                                 F(P_FM, "fm"), L(P_AUX_MODE, "aux", { "noise", "ring" }), F(P_AUX_LEVEL, "aux lvl"), F(P_NOISE_HP, "noise hp") } },
         { "FILTER 1", { L(P_F1_TYPE, "type", { "lp 12", "lp 24", "bp 12", "bp 24", "hp 12", "hp 24" }), F(P_F1_CUT, "cutoff"), F(P_F1_RES, "reso"),
                         F(P_F1_ENV, "env"), F(P_F1_KEY, "key") } },
         { "FILTER 2", { L(P_F2_TYPE, "type", { "lp 12", "lp 24", "bp 12", "bp 24", "hp 12", "hp 24" }), F(P_F2_CUT, "cutoff"), F(P_F2_RES, "reso"),
