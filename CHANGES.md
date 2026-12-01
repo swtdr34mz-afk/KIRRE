@@ -1,5 +1,15 @@
 # Changes
 
+## 0.2.0
+
+A new look, closer to real hardware:
+- Matt silver knobs as on the Kyra (bead-blasted aluminium cylinders, the pointer running down the side), matt black VALUE, VOLUME and CUTOFF
+- Ten years of use on the panel: the busy knobs and keys polished and nicked, their lines rubbed thin, the still ones dusty; print worn by the busiest controls, dust in the corners, worn walnut cheeks
+- Every knob its own (no two alike)
+- Matt black keys with crisp edges, quieter scales round the knobs
+- Larger, clearer print
+- A desk lamp's reflection on the panel, only where the coat is smoother
+
 ## 0.1.0
 
 The first KIRRE: a virtual analog synthesizer in the spirit of the Waldorf Kyra.
