@@ -101,7 +101,7 @@ patch("Velvet Ladder Bass", "BASS", o1(saw=118), o2(saw=0, pulse=70, pw=40, tune
 patch("Pluck Garden", "PLUCK", o1(saw=40, wlvl=110, wave="FM 06"), o2(saw=0, wlvl=70, wave="Overtone 08", tune=12, detune=8),
       f1(cut=56, res=20, env=44), eg(2, a=0, d=50, s=0, r=46), amp(d=62, s=0, r=58, vel=60), route(vel=60),
       delay(42, "1/8.", 54), reverb(20, 64), dual(6, 70))
-patch("Dual Stereo Sweep", "POLY", o1(saw=100, pulse=60, pw=50, lfo2=30), o2(saw=90, detune=14), route("Dual Stereo", drive=30, lfo3=40),
+patch("Dual Stereo Sweep", "POLY", o1(saw=100, pulse=60, pw=50, lfo2=30), o2(saw=90, detune=14), route("Dual Stereo", bal=25, drive=30, lfo3=40),
       f1(type="LP 24", cut=64, res=40, env=18), f2(type="BP 24", cut=74, res=46, env=18), lfo(3, "Triangle", 18, mode="Mono"),
       eg(2, d=74, s=60, r=60), amp(a=8, d=80, s=118, r=62), mods(("LFO 3", "Filter Bal", -40)), delay(30, "1/4", 44), reverb(18, 60))
 patch("Trance Gate Pad", "ARP", hyper(110, 70, 0), o1(saw=110), dual(12, 110), f1(cut=82, res=16, env=16), eg(2, d=70, s=90, r=40),

@@ -1,5 +1,8 @@
 # Changes
 
+## 0.3.1
+- Fix: the patch Dual Stereo Sweep no longer leans to the left - its two filters (one left, one right) now sit at the same level. (Thanks MichealW for the report!)
+
 ## 0.3.0
 
 Asked for on Discord - thanks, MichealW:

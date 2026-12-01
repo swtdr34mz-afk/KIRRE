@@ -272,7 +272,7 @@ static const kv_t P5[] = {
     { "o2_lfo1", 0.503937f },
     { "o2_lfo2", 0.000000f },
     { "f_route", 3.000000f },
-    { "f_balance", 0.503937f },
+    { "f_balance", 0.700787f },
     { "drive", 0.236220f },
     { "f_lfo2", 0.000000f },
     { "f_lfo3", 0.818898f },
