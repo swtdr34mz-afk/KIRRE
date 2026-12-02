@@ -1,13 +1,13 @@
 # Changes
 
 The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
-- EFFECTS: the LEDs now show which effects are on (lit = its MIX or gain is up), clearly - before, the selected key lit and an effect in use only glowed faintly. The key of the effect the knobs show stays held down.
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
 Discord post follow.
 
 ## Unreleased
+- EFFECTS: the LEDs now show which effects are on (lit = its MIX or gain is up), clearly - before, the selected key lit and an effect in use only glowed faintly. The key of the effect the knobs show stays held down.
 
 ## 0.3.2
 Thanks MichealW for the careful listening and the report:
