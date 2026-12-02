@@ -50,7 +50,7 @@ std::vector<juce::Point<float>> lightString(juce::Graphics *g, float x0, float x
 void bulb(juce::Graphics &g, juce::Point<float> p, juce::Colour col, float on, float angle);
 void snow(juce::Graphics &g, juce::Rectangle<float> r, juce::uint32 seed, int toward);
 void powerButton(juce::Graphics &g, juce::Rectangle<float> r);
-void krKey(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 seed, juce::Colour top, juce::Colour bottom, float wear = 0.3f);
+void krKey(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 seed, juce::Colour top, juce::Colour bottom, float wear = 0.3f, bool held = false);
 void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, bool down, juce::uint32 seed);
 void vfdGlass(juce::Graphics &g, juce::Rectangle<float> r);
 void rackSlot(juce::Graphics &g, juce::Rectangle<float> r);

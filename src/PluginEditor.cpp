@@ -235,7 +235,7 @@ void Button::paint(juce::Graphics &g)
     auto c = getLocalBounds().toFloat().getCentre();
     float l = lit ? lit() : 0.0f;
     shown = l; shownLatch = latched && latched();
-    kr_art::krKey(g, { c.x - KW * 0.5f, c.y + KEY_DY - KH * 0.5f, KW, KH }, down || shownLatch, seed, kr_theme::KEY_TOP, kr_theme::KEY_BOTTOM, wear);
+    kr_art::krKey(g, { c.x - KW * 0.5f, c.y + KEY_DY - KH * 0.5f, KW, KH }, down, seed, kr_theme::KEY_TOP, kr_theme::KEY_BOTTOM, wear, shownLatch);
     kr_art::led(g, { c.x, c.y + LED_DY }, 5.5f, kr_theme::LED, l);
 }
 bool Button::refresh()
