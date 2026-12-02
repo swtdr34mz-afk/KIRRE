@@ -434,8 +434,11 @@ void PanelView::build()
         section({ x, y, X1 - x, H4 }, "EFFECTS");
         const char *fxn[8] = { "eq lo", "eq hi", "formant", "dist", "phaser", "chorus", "delay", "reverb" };
         for (int k = 0; k < 8; k++)
-            button(juce::String("fx ") + fxn[k], x + 52 + 88.0f * (float)(k % 4), y + (k < 4 ? 108.0f : 204.0f), fxn[k], [&S, k] { S.fxSel = k; S.touched(S.fxP(0)); },
-                   [&S, k] { return S.fxSel == k ? 1.0f : S.fxInUse(k) ? 0.22f : 0.0f; }, 19.0f);
+        {   /* the LED: that effect is on; the key held down: it is the one the knobs show */
+            auto *b = button(juce::String("fx ") + fxn[k], x + 52 + 88.0f * (float)(k % 4), y + (k < 4 ? 108.0f : 204.0f), fxn[k], [&S, k] { S.fxSel = k; S.touched(S.fxP(0)); },
+                             [&S, k] { return S.fxInUse(k) ? 1.0f : 0.0f; }, 19.0f);
+            b->latched = [&S, k] { return S.fxSel == k; };
+        }
         for (int k = 0; k < 5; k++)
             knob([&S, k] { return S.fxP(k); }, "fx " + juce::String(k + 1), x + 404 + 96.0f * (float)k, y + 160, KS, false, 0,
                  [&S, k] { return S.fxLabel(k); });

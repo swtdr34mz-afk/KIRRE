@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- EFFECTS: the LEDs now show which effects are on (lit = its MIX or gain is up), clearly - before, the selected key lit and an effect in use only glowed faintly. The key of the effect the knobs show stays held down.
 
 ## 0.3.2
 Thanks MichealW for the careful listening and the report:

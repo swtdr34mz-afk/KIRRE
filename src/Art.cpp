@@ -891,7 +891,7 @@ void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, b
 
 /* the JP's keys: a rectangular rubber cap (its colours given), in a dark slot cut into the panel; each a shade different, the
    most pressed ones polished at the middle, a speck of dust on some; pressed, it sinks and its shadow goes */
-void krKey(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 seed, Colour topC, Colour bottomC, float wear)
+void krKey(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 seed, Colour topC, Colour bottomC, float wear, bool held)
 {
     /* as on the Kyra: a square, matt black key with crisp, slightly rounded edges, standing a little proud of the panel
        in a narrow gap; its top flat, the edge toward the lamp a hair lighter; pressed, it sinks and its shadow goes */
@@ -901,10 +901,11 @@ void krKey(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 
     auto slot = r.expanded(2.2f);
     g.setColour(Colour(0xff060708)); g.fillRoundedRectangle(slot, rad + 1.5f);
     g.setColour(Colour(0x22ffffff)); g.drawLine(slot.getX() + 3, slot.getBottom() + 0.6f, slot.getRight() - 3, slot.getBottom() + 0.6f, 0.7f);
-    auto k = down ? r.reduced(0.8f).translated(0.0f, 0.8f) : r;
+    if (held) down = true;      /* (latched: sunk deeper, in the slot's shade) */
+    auto k = held ? r.reduced(1.6f).translated(0.0f, 1.9f) : down ? r.reduced(0.8f).translated(0.0f, 0.8f) : r;
     if (!down)
         for (int i = 0; i < 4; i++) { g.setColour(Colour::fromFloatRGBA(0, 0, 0, 0.18f - 0.04f * (float)i)); g.fillRoundedRectangle(k.translated(1.0f + (float)i, 1.6f + (float)i * 1.2f), rad + (float)i); }
-    float tone = 0.97f + 0.06f * rn.next();
+    float tone = (0.97f + 0.06f * rn.next()) * (held ? 0.72f : 1.0f);
     /* the sides (seen a little from the front): darker below the top */
     g.setColour(Colour(0xff0d0e10).withMultipliedBrightness(tone)); g.fillRoundedRectangle(k, rad);
     auto top = k.withTrimmedBottom(3.2f);
