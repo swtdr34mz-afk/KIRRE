@@ -115,6 +115,7 @@ public:
     explicit Button(juce::String name) : name(std::move(name)), seed((juce::uint32)this->name.hashCode()) {}
     std::function<void()> onPress;
     std::function<float()> lit;              /* 0..1 */
+    std::function<bool()> latched;           /* drawn held down (a selected key), if set */
     std::function<int()> param;              /* for the host's menu on a right-click (-1: none) */
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
@@ -124,6 +125,7 @@ public:
     juce::String name;
     bool down = false;
     float shown = -1;
+    bool shownLatch = false;
     juce::uint32 seed;
     float wear = 0.3f;
     static constexpr float KW = 54.0f, KH = 30.0f, LED_DY = -27.0f, KEY_DY = 6.0f;
