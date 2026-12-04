@@ -607,7 +607,7 @@ void Shell::valueStep(int d, bool fine)
     touched(p);
 }
 
-void Shell::timerCallback() { if (palette.isVisible()) palette.tick(); else panel.tick(); }
+void Shell::timerCallback() { if (int p = watch.poll(proc); p >= 0 && p < KR_NPARAM) touched(p); if (palette.isVisible()) palette.tick(); else panel.tick(); }
 
 /* ----------------------------------------------------------------------------------- editor --- */
 KrEditor::KrEditor(KrProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
