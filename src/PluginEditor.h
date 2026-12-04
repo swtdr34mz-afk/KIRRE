@@ -15,6 +15,7 @@
  * (MIDI learn, automation). The VALUE dial steps the parameter touched last (or the patch). */
 #pragma once
 #include "PluginProcessor.h"
+#include "SwtdHelp.h"
 #include "SectionZoom.h"
 #include "Art.h"
 #include <thread>
@@ -334,6 +335,7 @@ public:
     juce::uint32 messageAt = 0;
     void say(const juce::String &m, const juce::String &m2 = {}) { message = m; message2 = m2; messageAt = juce::Time::getMillisecondCounter(); }
     void touched(int index);
+    swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     juce::String context(int index) const;
     void showHostMenu(int param);
     void choosePatch(juce::Component *near);
