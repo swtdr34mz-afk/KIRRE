@@ -63,6 +63,9 @@ struct kr {
     /* effects */
     kr_fx_t fx;
     float out_level, overload_t;
+    unsigned char kcount[16 * 128];   /* how often a key is down: a DAW may start a note again before ending it */
+    unsigned kagain[16 * 128];   /* when it came again (the old note-off follows at once, in a DAW) */
+    unsigned keyclock;
 };
 
 /* ----------------------------------------------------------------------------------- helpers --- */
@@ -766,9 +769,10 @@ static void arp_key(kr_t *s, int note, float vel, int on)
 }
 
 /* ------------------------------------------------------------------------------------ input --- */
-void kr_note_on_ch(kr_t *s, int chn, int note, float vel)
+static void kr_note_off_ch_k(kr_t *s, int chn, int note);
+static void kr_note_on_ch_k(kr_t *s, int chn, int note, float vel)
 {
-    if (vel <= 0.0f) { kr_note_off_ch(s, chn, note); return; }
+    if (vel <= 0.0f) { kr_note_off_ch_k(s, chn, note); return; }
     note &= 127;
     vel = clampf(vel, 0.0f, 1.0f);
     if (ch(s, P_ARP_ON)) { arp_key(s, note, vel, 1); return; }
@@ -784,7 +788,7 @@ static void release_strays(kr_t *s)
     for (int i = 0; i < s->nvoice; i++)
         if (s->vo[i].on && s->vo[i].gate && !s->vo[i].held_by_pedal) voice_release(s, &s->vo[i]);
 }
-void kr_note_off_ch(kr_t *s, int chn, int note)
+static void kr_note_off_ch_k(kr_t *s, int chn, int note)
 {
     note &= 127;
     if (ch(s, P_ARP_ON)) {
@@ -831,6 +835,7 @@ void kr_sustain(kr_t *s, int on)
 }
 void kr_all_off(kr_t *s)
 {
+    memset(s->kcount, 0, sizeof s->kcount);
     for (int i = 0; i < KR_MAXVOICE; i++) { s->vo[i].on = 0; s->vo[i].gate = 0; s->vo[i].e1.stage = 0; s->vo[i].e1.lvl = 0; }
     s->nstack = 0; s->arp_n = 0; s->arp_sounding = 0; s->arp_keys_down = 0; s->arp_latched = 0; s->arp_ncur = 0;
     s->sustain = 0;
@@ -841,6 +846,7 @@ void kr_all_off(kr_t *s)
 /* ---------------------------------------------------------------------------------- render --- */
 void kr_render(kr_t *s, float *l, float *r, int n)
 {
+    s->keyclock += (unsigned)n;
     int pos = 0;
     while (pos < n) {
         int m = n - pos < CHUNK ? n - pos : CHUNK;
@@ -874,3 +880,21 @@ float kr_level(const kr_t *s) { return s->out_level; }
 int kr_overload(const kr_t *s) { return s->overload_t > 0.0f; }
 int kr_arp_step(const kr_t *s) { return ch(s, P_ARP_ON) && s->arp_n > 0 ? s->arp_shown : -1; }
 float kr_lfo_now(const kr_t *s, int l) { return l >= 0 && l < 3 ? s->gval[l] : 0.0f; }
+
+/* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old note-off): the key
+   counts twice, and the old note-off does not cut the new note (in the arpeggio or a voice) */
+void kr_note_on_ch(kr_t *s, int chn, int note, float vel)
+{
+    if (vel <= 0.0f) { kr_note_off_ch(s, chn, note); return; }
+    int k_ = ((chn) & 15) * 128 + ((note) & 127);
+    if (s->kcount[k_] > 0) s->kagain[k_] = s->keyclock;
+    if (s->kcount[k_] < 255) s->kcount[k_]++;
+    kr_note_on_ch_k(s, chn, note, vel);
+}
+void kr_note_off_ch(kr_t *s, int chn, int note)
+{
+    int k_ = ((chn) & 15) * 128 + ((note) & 127);
+    if (s->kcount[k_] > 1 && s->keyclock - s->kagain[k_] < 1024u) { s->kcount[k_]--; return; }
+    s->kcount[k_] = 0;
+    kr_note_off_ch_k(s, chn, note);
+}
