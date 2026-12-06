@@ -321,8 +321,8 @@ bool Vfd::refresh()
         a = fit(kr_param_info(p)->display, "");
         b = fit(sh.context(p), krValueText(p, P.value(p)));
     } else {
-        int prog = P.getCurrentProgram();
-        juce::String name = P.getProgramName(prog).substring(0, 16);
+        int prog = P.currentPatch();
+        juce::String name = P.patchName(prog).substring(0, 16);
         if (P.edited()) name += "*";
         a = fit(sh.programNumber(prog), name);
         juce::String cat = prog < KR_NPRESETS ? juce::String(KR_PRESETS[prog].category) : "USER";
@@ -519,7 +519,7 @@ void Shell::choosePatch(juce::Component *near)
     juce::PopupMenu m;
     juce::StringArray cats;
     for (int i = 0; i < KR_NPRESETS; i++) cats.addIfNotAlreadyThere(KR_PRESETS[i].category);
-    int cur = proc.getCurrentProgram();
+    int cur = proc.currentPatch();
     for (auto &c : cats) {
         juce::PopupMenu sub;
         for (int i = 0; i < KR_NPRESETS; i++)
@@ -544,15 +544,15 @@ void Shell::choosePatch(juce::Component *near)
             pfio::choose(*self, KrProcessor::presetFolder(), ".kirre", "patch", [self] { if (self) self->proc.loadUserPresets(); });
             return;
         }
-        self->proc.setCurrentProgram(r - 1);
+        self->proc.loadPatch(r - 1);
         self->lastTouched = -1;
     });
 }
 
 void Shell::stepPatch(int d)
 {
-    int n = proc.getNumPrograms();
-    proc.setCurrentProgram(((proc.getCurrentProgram() + d) % n + n) % n);
+    int n = proc.numPatches();
+    proc.loadPatch(((proc.currentPatch() + d) % n + n) % n);
     lastTouched = -1;
     message.clear();
 }
@@ -582,7 +582,7 @@ void Shell::startWrite()
     juce::Component &disp = paletteOpen() ? (juce::Component &)palette.vfd : (juce::Component &)panel.vfd;
     auto b = getLocalArea(&disp, disp.getLocalBounds());
     nameEntry->setBounds(juce::Rectangle<int>(b.getX(), b.getBottom() + 14, juce::jmax(b.getWidth(), 520), 76).constrainedWithin(getLocalBounds()));
-    juce::String nm = proc.getProgramName(proc.getCurrentProgram());
+    juce::String nm = proc.patchName(proc.currentPatch());
     nameEntry->setText(nm == "Init Patch" ? "" : nm, false);
     nameEntry->setVisible(true);
     nameEntry->toFront(true);

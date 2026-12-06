@@ -54,7 +54,7 @@ KrProcessor::KrProcessor()
     uiScale.store(lastScale());
     uiPalette.store(lastPalette());
     loadUserPresets();
-    setCurrentProgram(1);   /* (a new instance opens with the first patch after INIT) */
+    loadPatch(1);   /* (a new instance opens with the first patch after INIT) */
 }
 
 static juce::File settingsFile()
@@ -216,8 +216,23 @@ void KrProcessor::programValues(int index, std::vector<float> &v)
 
 void KrProcessor::setCurrentProgram(int index)
 {
-    if (index < 0 || index >= getNumPrograms()) return;
+    /* from the host: the program it already shows is no change (it echoes its own value back, after a state too) */
+    if (index < 0 || index >= KR_NPRESETS || index == getCurrentProgram()) return;
+    loadPatch(index);
+}
+
+juce::String KrProcessor::patchName(int index) const
+{
+    if (index >= 0 && index < KR_NPRESETS) return KR_PRESETS[index].name;
+    if (index >= KR_NPRESETS && index < numPatches()) return userPresets[(size_t)(index - KR_NPRESETS)].name;
+    return {};
+}
+
+void KrProcessor::loadPatch(int index)
+{
+    if (index < 0 || index >= numPatches()) return;
     program = index;
+    if (index < KR_NPRESETS) hostProgram = index;
     comparing = false;
     std::vector<float> v;
     programValues(index, v);
@@ -259,7 +274,6 @@ void KrProcessor::toggleCompare()
 const juce::String KrProcessor::getProgramName(int index)
 {
     if (index >= 0 && index < KR_NPRESETS) return KR_PRESETS[index].name;
-    if (index >= KR_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - KR_NPRESETS)].name;
     return {};
 }
 
@@ -317,6 +331,8 @@ void KrProcessor::getStateInformation(juce::MemoryBlock &dest)
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
+    xml->setAttribute("hostProgram", hostProgram);
+    xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiPalette", uiPalette.load());
     copyXmlToBinary(*xml, dest);
@@ -326,7 +342,17 @@ void KrProcessor::setStateInformation(const void *data, int size)
 {
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
-    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 1));
+    program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 1));
+    hostProgram = juce::jlimit(0, KR_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < KR_NPRESETS ? program : 1));
+    if (program < KR_NPRESETS) hostProgram = program;
+    /* a user patch: found by its name (the folder may have changed since) */
+    auto savedName = xml->getStringAttribute("patchName");
+    if (savedName.isNotEmpty() && xml->getIntAttribute("program", 1) >= KR_NPRESETS) {
+        program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 1));
+        if (patchName(program) != savedName)
+            for (int i = KR_NPRESETS; i < numPatches(); i++)
+                if (patchName(i) == savedName) { program = i; break; }
+    }
     uiScale.store((float)juce::jlimit(0.25, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale())));
     uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
