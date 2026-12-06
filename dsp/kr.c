@@ -775,12 +775,27 @@ void kr_note_on_ch(kr_t *s, int chn, int note, float vel)
     stack_add(s, chn, note, vel);
     play_on(s, chn, note, vel);
 }
+/* the last key up (no pedal, no arp hold): every voice still gated ends - also those a key started under the patch
+   before a patch change (poly -> mono or arp), which the new patch's key-up no longer finds */
+static void release_strays(kr_t *s)
+{
+    if (s->sustain || s->nstack > 0 || s->arp_keys_down > 0) return;
+    if (ch(s, P_ARP_ON) && (ch(s, P_ARP_HOLD) || s->arp_latched)) return;
+    for (int i = 0; i < s->nvoice; i++)
+        if (s->vo[i].on && s->vo[i].gate && !s->vo[i].held_by_pedal) voice_release(s, &s->vo[i]);
+}
 void kr_note_off_ch(kr_t *s, int chn, int note)
 {
     note &= 127;
-    if (ch(s, P_ARP_ON)) { arp_key(s, note, 0, 0); return; }
+    if (ch(s, P_ARP_ON)) {
+        arp_key(s, note, 0, 0);
+        stack_remove(s, chn, note);          /* (a key held since before the arp came on) */
+        release_strays(s);
+        return;
+    }
     stack_remove(s, chn, note);
     play_off(s, chn, note);
+    release_strays(s);
 }
 void kr_note_on(kr_t *s, int note, float vel) { kr_note_on_ch(s, 1, note, vel); }
 void kr_note_off(kr_t *s, int note) { kr_note_off_ch(s, 1, note); }
