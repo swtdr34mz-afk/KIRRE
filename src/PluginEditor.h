@@ -370,5 +370,9 @@ private:
     juce::SharedResourcePointer<kr_ui::UiResources> resources;
     kr_ui::Shell shell;
     bool ready = false;
+    /* tooltips (the control under the mouse: its name and a short line) and Cmd/Ctrl-click a control: type its value */
+    static constexpr swtd::TipText kTips[] = { { "", "" } };
+    swtd::Tips tips { this, "kirre", kTips };
+    swtd::ValueEntry values { this, tips };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KrEditor)
 };
