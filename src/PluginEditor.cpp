@@ -138,6 +138,7 @@ void Knob::paint(juce::Graphics &g)
     float size = diameter + 30.0f;
     auto cc = knobCentre();
     if (off) g.beginTransparencyLayer(0.45f);
+    g.setOpacity(1.0f);   /* (an image takes the last colour's alpha: the part must not be see-through) */
     g.drawImage(img, juce::Rectangle<float>(cc.x - size * 0.5f, cc.y - size * 0.5f, size, size));
     /* the pointer, as on the Kyra: a black line printed on the top from the rim inwards, and on down the wall where it
        turns toward the eye (white on the black knobs) */
