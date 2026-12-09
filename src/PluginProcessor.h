@@ -8,6 +8,8 @@
 #include <atomic>
 #include "kr.h"
 #include "presets.h"
+#include "HwLink.h"
+#include "HwLinkTable.h"
 
 class KrProcessor : public juce::AudioProcessor
 {
@@ -61,6 +63,8 @@ public:
     static juce::String paramId(int i) { return kr_param_info(i)->id; }
     juce::RangedAudioParameter *param(int i) const { return params[(size_t)i]; }
     float value(int i) const { auto *p = params[(size_t)i]; return p->convertFrom0to1(p->getValue()); }
+    /* HW LINK: the knobs turn a real Kyra's filters, level and pan (src/HwLink.h) */
+    hw::HwLink hwLink{hw::DEVICE, "KIRRE", hw::table(), [this](int p) { return param(p)->getValue(); }};
     void setValue(int i, float v);
 
     std::atomic<int> panicRequest{0};

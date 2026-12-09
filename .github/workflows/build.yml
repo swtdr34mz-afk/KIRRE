@@ -70,6 +70,7 @@ jobs:
           cd tests && mkdir -p out
           cc -O2 -Wall -o demo demo.c ../dsp/kr.c ../dsp/params.c ../dsp/presets.c ../dsp/fx.c ../dsp/waves.c -lm
           ./demo
+          cc -c -O2 ../dsp/params.c && c++ -std=c++17 -Wall -o hwlink hwlink_test.cpp params.o -lm && ./hwlink
       - uses: actions/upload-artifact@v4
         with:
           name: KIRRE-demo-sounds

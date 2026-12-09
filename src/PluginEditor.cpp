@@ -536,6 +536,7 @@ void Shell::choosePatch(juce::Component *near)
     m.addSeparator();
     m.addItem(100001, "Open patch folder");
     m.addItem(100002, "Import patches...");
+    m.addItem(100003, "HW LINK: your Kyra (filters, level, pan) ...", true, proc.hwLink.following());
     juce::Component::SafePointer<Shell> self(this);
     {   /* VCM: each voice its own small, fixed character, as on an instrument built from voice cards */
         juce::PopupMenu vm;
@@ -551,6 +552,10 @@ void Shell::choosePatch(juce::Component *near)
             return;
         }
         if (r == 100001) { pfio::open(KrProcessor::presetFolder()); return; }
+        if (r == 100003) {
+            juce::CallOutBox::launchAsynchronously(self->proc.hwLink.makePanel(), self->getScreenBounds(), nullptr);
+            return;
+        }
         if (r == 100002) {
             pfio::choose(*self, KrProcessor::presetFolder(), ".kirre", "patch", [self] { if (self) self->proc.loadUserPresets(); });
             return;
