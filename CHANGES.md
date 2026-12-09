@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.3.14
 - Fix: knobs and caps are fully solid - nothing shows through them anymore.
 
 ## 0.3.13
