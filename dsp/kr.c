@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (KIRRE) */
 /* The engine: voices (two oscillator groups with their subs, the hypersaw, two ladder filters, three envelopes, three
  * LFOs, the modulation matrix), DUAL mode, MPE, the arpeggiator, the effects. */
+#include "swtd_vcm.h"
 #include "kr.h"
 #include "fx.h"
 #include "waves.h"
@@ -36,6 +37,8 @@ typedef struct {
 typedef struct { float gate[16], vel[16]; } pattern_t;
 
 struct kr {
+    swtd_vcm_card_t vcm[KR_MAXVOICE];   /* VCM: each voice its own small, fixed character */
+    float vcm_amt;
     float sr, v[KR_NPARAM];
     voice_t vo[KR_MAXVOICE];
     int nvoice;
@@ -144,6 +147,7 @@ kr_t *kr_new(float sr)
     for (int i = 0; i < KR_MAXVOICE; i++) s->vo[i].rnd = 0x1234567u * (uint32_t)(i + 1);
     if (!kr_fx_init(&s->fx, sr)) { free(s); return 0; }
     kr_set_rate(s, sr);
+    swtd_vcm_make(s->vcm, KR_MAXVOICE, 1, swtd_vcm_seed("kirre"), 0.0f);
     return s;
 }
 
@@ -328,6 +332,7 @@ static float mod_amt(const kr_t *s, int slot) { return sgnsq(bp(s, P_M1_AMT + 3 
 
 static void voice_render(kr_t *s, voice_t *v, float *l, float *r, int n)
 {
+    const swtd_vcm_card_t *vk = &s->vcm[(int)(v - s->vo)];
     const float sr = s->sr, dt1 = 1.0f / sr, cdt = (float)n / sr;
     float vel = v->vel;
     v->since += cdt;
@@ -360,8 +365,8 @@ static void voice_render(kr_t *s, voice_t *v, float *l, float *r, int n)
     }
     for (int k = 0; k < 3; k++) v->lval[k] = lfo[k];
     /* ------------------------------------------------ the envelopes (EG 2, EG 3 by the chunk; EG 1 by the sample) */
-    float e2 = env_tick(&v->e2, env_time(u(s, P_E2_A)), env_time(u(s, P_E2_D)), u(s, P_E2_S), env_time(u(s, P_E2_R)), slope_rate(bp(s, P_E2_SLOPE)), cdt);
-    float e3 = env_tick(&v->e3, env_time(u(s, P_E3_A)), env_time(u(s, P_E3_D)), u(s, P_E3_S), env_time(u(s, P_E3_R)), slope_rate(bp(s, P_E3_SLOPE)), cdt);
+    float e2 = env_tick(&v->e2, env_time(u(s, P_E2_A)), env_time(u(s, P_E2_D)), u(s, P_E2_S), env_time(u(s, P_E2_R)), slope_rate(bp(s, P_E2_SLOPE)), cdt / vk->env);
+    float e3 = env_tick(&v->e3, env_time(u(s, P_E3_A)), env_time(u(s, P_E3_D)), u(s, P_E3_S), env_time(u(s, P_E3_R)), slope_rate(bp(s, P_E3_SLOPE)), cdt / vk->env);
     /* ------------------------------------------------ the modulation matrix */
     const int mpe = ch(s, P_MPE);
     float press = mpe ? (v->mpress > s->press ? v->mpress : s->press) : s->press;
@@ -376,7 +381,7 @@ static void voice_render(kr_t *s, voice_t *v, float *l, float *r, int n)
     }
     /* ------------------------------------------------ pitch */
     float bend = s->bend * (float)ch(s, P_BEND) + (mpe ? v->mbend : 0.0f);
-    float base = v->pitch + bend + bp(s, P_TUNE) * 0.5f + v->det * 0.01f + md[MD_PITCH] * 24.0f;
+    float base = v->pitch + bend + bp(s, P_TUNE) * 0.5f + v->det * 0.01f + md[MD_PITCH] * 24.0f + vk->cents * 0.01f;   /* (VCM) */
     float p1 = base + (float)(ch(s, P_O1_TUNE) - 24) + sgnsq(bp(s, P_O1_LFO1)) * 12.0f * lfo[0] + md[MD_O1_PITCH] * 24.0f;
     float p2 = base + (float)(ch(s, P_O2_TUNE) - 24) + bp(s, P_O2_DETUNE) * 0.5f + sgnsq(bp(s, P_O2_LFO1)) * 12.0f * lfo[0] + md[MD_O2_PITCH] * 24.0f;
     float f1 = clampf(n2f(p1), 1.0f, sr * 0.45f), f2 = clampf(n2f(p2), 1.0f, sr * 0.45f);
@@ -431,24 +436,25 @@ static void voice_render(kr_t *s, voice_t *v, float *l, float *r, int n)
     float f2depth2 = bp(s, P_F2_ENV) * (1.0f - u(s, P_F_VEL) + u(s, P_F_VEL) * vel);
     float common = u(s, P_F_LFO2) * 48.0f * lfo[1] + sgnsq(bp(s, P_F_LFO3)) * 48.0f * lfo[2] + (s->bright - 0.5f) * 72.0f
                  + (mpe ? (v->mslide - 0.5f) * 72.0f : 0.0f) + md[MD_CUT] * 96.0f;
-    float c1 = 14.0f + 121.0f * u(s, P_F1_CUT) + sgnsq(f2depth) * 96.0f * e2 + u(s, P_F1_KEY) * key + common + md[MD_F1_CUT] * 96.0f;
-    float c2 = 14.0f + 121.0f * u(s, P_F2_CUT) + sgnsq(f2depth2) * 96.0f * e2 + u(s, P_F2_KEY) * key + common + md[MD_F2_CUT] * 96.0f;
+    float c1 = 14.0f + 121.0f * u(s, P_F1_CUT) + sgnsq(f2depth) * 96.0f * e2 + u(s, P_F1_KEY) * key + common + md[MD_F1_CUT] * 96.0f + vk->cutoff * 12.0f;
+    float c2 = 14.0f + 121.0f * u(s, P_F2_CUT) + sgnsq(f2depth2) * 96.0f * e2 + u(s, P_F2_KEY) * key + common + md[MD_F2_CUT] * 96.0f + vk->cutoff2 * 12.0f;
     /* (key follow: 127 - an octave up the keys, an octave up the cutoff; 64 half that) */
     ladder_c L1, L2;
-    ladder_coef(&L1, ch(s, P_F1_TYPE), n2f(c1), clampf(u(s, P_F1_RES) + md[MD_F1_RES], 0.0f, 1.0f), sr);
-    ladder_coef(&L2, ch(s, P_F2_TYPE), n2f(c2), clampf(u(s, P_F2_RES) + md[MD_F2_RES], 0.0f, 1.0f), sr);
+    ladder_coef(&L1, ch(s, P_F1_TYPE), n2f(c1), clampf(u(s, P_F1_RES) + md[MD_F1_RES] + vk->reso, 0.0f, 1.0f), sr);
+    ladder_coef(&L2, ch(s, P_F2_TYPE), n2f(c2), clampf(u(s, P_F2_RES) + md[MD_F2_RES] + vk->reso, 0.0f, 1.0f), sr);
     const int route = ch(s, P_F_ROUTE);
     float bal = clampf((bp(s, P_F_BAL) + md[MD_F_BAL]) * 0.5f + 0.5f, 0.0f, 1.0f);
     const float bg1 = cosf(bal * PI_F * 0.5f) * 1.41421f, bg2 = sinf(bal * PI_F * 0.5f) * 1.41421f;
     const float drv = clampf(u(s, P_DRIVE) + md[MD_DRIVE], 0.0f, 1.0f);
     const float dgain = 1.0f + drv * drv * 7.0f, dnorm = 1.0f / (0.7f + 0.3f * sqrtf(dgain));
     /* ------------------------------------------------ the amp */
-    const float aa = env_time(u(s, P_E1_A)), ad = env_time(u(s, P_E1_D)), as = u(s, P_E1_S), ar = env_time(u(s, P_E1_R));
+    const float aa = env_time(u(s, P_E1_A)) * vk->env, ad = env_time(u(s, P_E1_D)) * vk->env, as = u(s, P_E1_S), ar = env_time(u(s, P_E1_R)) * vk->env;
     const float aslope = slope_rate(bp(s, P_E1_SLOPE));
     float lev = u(s, P_LEVEL);
     float gain = lev * lev * (1.0f - u(s, P_A_VEL) + u(s, P_A_VEL) * vel);
     gain *= 1.0f - u(s, P_A_LFO1) * 0.5f * (1.0f - lfo[0]);
     gain *= clampf(1.0f + md[MD_AMP], 0.0f, 2.0f);
+    gain *= vk->level;   /* (VCM) */
     float pan = clampf(bp(s, P_PAN) + v->pan_off + u(s, P_PAN_LFO2) * lfo[1] + md[MD_PAN], -1.0f, 1.0f);
     float pl1 = cosf((pan + 1.0f) * PI_F * 0.25f), pr1 = sinf((pan + 1.0f) * PI_F * 0.25f);
     float g0 = v->gain, pl0 = v->pl, pr0 = v->pr;
@@ -897,4 +903,13 @@ void kr_note_off_ch(kr_t *s, int chn, int note)
     if (s->kcount[k_] > 1 && s->keyclock - s->kagain[k_] < 1024u) { s->kcount[k_]--; return; }
     s->kcount[k_] = 0;
     kr_note_off_ch_k(s, chn, note);
+}
+
+/* VCM: 0..1 (0: every voice alike, as before) */
+void kr_vcm(kr_t *s, float amount)
+{
+    if (amount < 0) amount = 0; else if (amount > 1) amount = 1;
+    if (amount == s->vcm_amt) return;
+    s->vcm_amt = amount;
+    swtd_vcm_make(s->vcm, KR_MAXVOICE, 1, swtd_vcm_seed("kirre"), amount);
 }
