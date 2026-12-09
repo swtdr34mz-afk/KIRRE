@@ -155,6 +155,7 @@ void kr_ch_pressure(kr_t *u, int ch, float v);
 void kr_ch_slide(kr_t *u, int ch, float v);        /* CC 74 on the note's channel, 0..1 */
 void kr_all_off(kr_t *u);
 void kr_render(kr_t *u, float *l, float *r, int n);
+void kr_vcm(kr_t *u, float amount);                /* VCM, 0..1: each voice its own small, fixed character (0: off) */
 
 /* for the panel */
 int kr_active(const kr_t *u);                      /* the voices sounding */

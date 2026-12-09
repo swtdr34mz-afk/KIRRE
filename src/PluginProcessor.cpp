@@ -35,6 +35,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout KrProcessor::createLayout()
                 juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return krValueText(i, v); })));
         }
     }
+    /* VCM (not part of a sound: the instrument's own voice cards, for every sound; 0 = off) */
+    layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{ "vcm", 1 }, "VCM", juce::NormalisableRange<float>(0.0f, 100.0f, 1.0f), 0.0f,
+                                                           juce::AudioParameterFloatAttributes().withLabel("%")));
     return layout;
 }
 
@@ -163,6 +166,7 @@ void KrProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     if (!sl.isLocked()) { buffer.clear(); return; }
     sendParams(false);
     if (panicRequest.exchange(0)) { kr_all_off(engine); for (auto &k : keyDown) k.store(false); }
+    if (auto *vcmp = apvts.getRawParameterValue("vcm")) kr_vcm(engine, vcmp->load() / 100.0f);   /* (VCM) */
     /* the host's tempo and place (the arpeggio, the synced LFO and delay) */
     double bpm = 0, ppq = 0; bool playing = false;
     if (auto *ph = getPlayHead())
