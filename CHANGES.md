@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Tooltips explain every control: hover a knob, key or fader for a line on what it does (from the new manual on the homepage).
 
 ## 0.4.0
 - Delay: new PONG-PING mode, the right side can run at its own time (3/4, 2/3, 1/2 … 2x of the left), and a MONO switch – on the FADERS page (idea: MichealW)
