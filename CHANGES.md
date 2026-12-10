@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- [minor] Delay: new PONG-PING mode, the right side can run at its own time (3/4, 2/3, 1/2 … 2x of the left), and a MONO switch – on the FADERS page (idea: MichealW)
+
+## 0.4.0
+- Delay: new PONG-PING mode, the right side can run at its own time (3/4, 2/3, 1/2 … 2x of the left), and a MONO switch – on the FADERS page (idea: MichealW)
 
 ## 0.3.14
 - Fix: knobs and caps are fully solid - nothing shows through them anymore.
