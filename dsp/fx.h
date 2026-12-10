@@ -2,11 +2,12 @@
  * Copyright (C) 2026 swtdr34mz (KIRRE) */
 /* The effects, in a fixed order as on the Kyra: EQ (low shelf, a sweepable mid, high shelf) -> FORMANT -> DISTORTION
  * (soft / hard rectifier, bit crusher I / II, gnasher; its rolloff, mix, level) -> PHASER (six stages) -> CHORUS /
- * FLANGER / DOUBLER / SLAPBACK -> DELAY (stereo or ping-pong) -> REVERB -> a limiter. The EQ: a low shelf, two
+ * FLANGER / DOUBLER / SLAPBACK -> DELAY (stereo / ping-pong / pong-ping, its own right time, mono) -> REVERB -> a limiter. The EQ: a low shelf, two
  * sweepable bands with their Q, a high shelf, each band's frequency free; the reverb: stereo in, diffused, eight lines
  * that each wander a little and diffuse again inside the loop - dense and soft. Each reads its parameters straight
  * from the patch's; one whose mix is at zero costs nothing. */
 #pragma once
+#include "swtd_delay.h"
 
 typedef struct { float b0, b1, b2, a1, a2, z1, z2; } kr_bq_t;
 
@@ -24,7 +25,7 @@ typedef struct {
     /* chorus */
     float *cb[2]; int cbn, cbw; float cph, cfb[2], cmix_s;
     /* delay */
-    float *db[2]; int dbn, dbw; float dtime, dlpf[2], dmix_s;
+    swtd_delay_t dl; float dmix_s;   /* the shared delay (swtd-common) */
     /* reverb */
     float *pre[2]; int pren, prew;
     float *ap[8]; int apn[8], apw[8];                     /* the input's diffusers: four each side */
