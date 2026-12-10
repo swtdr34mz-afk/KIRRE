@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.4.1
 - Tooltips explain every control: hover a knob, key or fader for a line on what it does (from the new manual on the homepage).
 
 ## 0.4.0
