@@ -18,6 +18,7 @@
 #include "SwtdHelp.h"
 #include "TipsText.h"
 #include "SectionZoom.h"
+#include "SwtdWelcome.h"
 #include "Art.h"
 #include <thread>
 #include <atomic>
@@ -374,5 +375,6 @@ private:
     /* tooltips (the control under the mouse: its name and a short line) and Cmd/Ctrl-click a control: type its value */
     swtd::Tips tips { this, "kirre", kTips };
     swtd::ValueEntry values { this, tips };
+    std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KrEditor)
 };

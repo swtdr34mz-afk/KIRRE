@@ -1876,7 +1876,7 @@ static const kv_t P37[] = {
     { "m1_amt", 0.976378f },
     { 0, 0 } };
 
-const kr_preset_t KR_PRESETS[] = {
+const kr_preset_t KR_LEGACY[] = {
     { "Init Patch", "INIT" },
     { "Kirre Wall", "PAD" },
     { "Glass Choir", "PAD" },
@@ -1916,19 +1916,35 @@ const kr_preset_t KR_PRESETS[] = {
     { "Crushed Saw", "FX" },
     { "Laser Drop", "FX" },
 };
-const int KR_NPRESETS = 38;
+const int KR_NLEGACY = 38;
 static const kv_t *const PV[] = { P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31, P32, P33, P34, P35, P36, P37 };
 
-void kr_preset_values(int i, float *v)
+void kr_legacy_values(int i, float *v)
 {
     static int idx[38][160];
     static int ready = 0;
     if (!ready) {
-        for (int p = 0; p < KR_NPRESETS; p++)
+        for (int p = 0; p < KR_NLEGACY; p++)
             for (int k = 0; PV[p][k].id && k < 160; k++) idx[p][k] = kr_param_find(PV[p][k].id);
         ready = 1;
     }
     for (int k = 0; k < KR_NPARAM; k++) v[k] = kr_param_info(k)->def;
-    if (i < 0 || i >= KR_NPRESETS) return;
+    if (i < 0 || i >= KR_NLEGACY) return;
     for (int k = 0; PV[i][k].id && k < 160; k++) if (idx[i][k] >= 0) v[idx[i][k]] = PV[i][k].v;
+}
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (Kirre Wall pad, Hollow Brass poly, Velvet Ladder Bass bass) -
+ * the rest is the player's to make. LEGACY (KR_LEGACY): the old bank, kept as their own programs for players who had it
+ * (written once to a Legacy folder), for the MPC and the tests. */
+const kr_preset_t KR_PRESETS[] = {
+    { "Init Patch", "INIT" },
+    { "Kirre Wall", "SIGNATURE" },
+    { "Hollow Brass", "SIGNATURE" },
+    { "Velvet Ladder Bass", "SIGNATURE" },
+};
+const int KR_NPRESETS = 4;
+static const int KR_PICK[4] = {0, 1, 7, 3};
+void kr_preset_values(int i, float *v)
+{
+    kr_legacy_values(KR_PICK[i < 0 || i >= 4 ? 0 : i], v);
 }
