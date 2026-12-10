@@ -33,14 +33,13 @@ int kr_fx_init(kr_fx_t *f, float sr)
     f->sr = sr;
     f->cbn = 1;
     while (f->cbn < (int)(sr * 0.16f)) f->cbn <<= 1;
-    f->dbn = (int)(sr * 2.8f);
     f->pren = (int)(sr * 1.05f);
     int ok = 1;
     for (int c = 0; c < 2; c++) {
         f->cb[c] = buf(f->cbn);
-        f->db[c] = buf(f->dbn);
-        ok &= f->cb[c] && f->db[c];
+        ok &= f->cb[c] != 0;
     }
+    ok &= swtd_delay_init(&f->dl, sr, 2.8f);
     for (int c = 0; c < 2; c++) { f->pre[c] = buf(f->pren); ok &= f->pre[c] != 0; }
     for (int k = 0; k < 8; k++) { f->apn[k] = (int)(AP_MS[k] * 0.001f * sr) + 1; f->ap[k] = buf(f->apn[k]); ok &= f->ap[k] != 0; }
     for (int k = 0; k < KR_RV_LINES; k++) {
@@ -50,14 +49,14 @@ int kr_fx_init(kr_fx_t *f, float sr)
     }
     if (!ok) { kr_fx_free(f); return 0; }
     for (int k = 0; k < 10; k++) f->eq_last[k] = -99.0f;
-    f->dtime = -1.0f;
     f->lim = 1.0f;
     return 1;
 }
 
 void kr_fx_free(kr_fx_t *f)
 {
-    for (int c = 0; c < 2; c++) { free(f->cb[c]); free(f->db[c]); f->cb[c] = f->db[c] = 0; }
+    for (int c = 0; c < 2; c++) { free(f->cb[c]); f->cb[c] = 0; }
+    swtd_delay_free(&f->dl);
     for (int c = 0; c < 2; c++) { free(f->pre[c]); f->pre[c] = 0; }
     for (int k = 0; k < 8; k++) { free(f->ap[k]); f->ap[k] = 0; }
     for (int k = 0; k < KR_RV_LINES; k++) { free(f->ln[k]); f->ln[k] = 0; free(f->la[k]); f->la[k] = 0; }
@@ -65,14 +64,14 @@ void kr_fx_free(kr_fx_t *f)
 
 void kr_fx_clear(kr_fx_t *f)
 {
+    swtd_delay_clear(&f->dl);
     for (int c = 0; c < 2; c++) {
         if (f->cb[c]) memset(f->cb[c], 0, sizeof(float) * (size_t)f->cbn);
-        if (f->db[c]) memset(f->db[c], 0, sizeof(float) * (size_t)f->dbn);
         for (int b = 0; b < 4; b++) f->eq[b][c].z1 = f->eq[b][c].z2 = 0;
         f->rhp[c] = 0;
         f->dlp[c] = f->dhold[c] = f->ddc_x[c] = f->ddc_y[c] = 0;
         memset(f->pap[c], 0, sizeof f->pap[c]);
-        f->pfb[c] = f->cfb[c] = f->dlpf[c] = f->rlp[c] = 0;
+        f->pfb[c] = f->cfb[c] = f->rlp[c] = 0;
         memset(f->fs[c], 0, sizeof f->fs[c]);
     }
     for (int c = 0; c < 2; c++) if (f->pre[c]) memset(f->pre[c], 0, sizeof(float) * (size_t)f->pren);
@@ -296,49 +295,26 @@ static void chorus_run(kr_fx_t *f, const float *pv, float *l, float *r, int n)
 /* ----------------------------------------------------------------------------------- delay --- */
 static void delay_run(kr_fx_t *f, const float *pv, float bpm, float *l, float *r, int n)
 {
+    /* the shared delay (swtd-common/swtd_delay.h): STEREO / PING-PONG / PONG-PING, the right side's own time, MONO */
     float mix = pv[P_DL_MIX] * 0.5f;
-    if (mix <= 0.0001f && f->dmix_s <= 0.0001f) { f->dmix_s = 0; f->dtime = -1.0f; return; }
-    const float sr = f->sr;
+    if (mix <= 0.0001f && f->dmix_s <= 0.0001f) { f->dmix_s = 0; f->dl.t[0] = -1.0f; return; }
     int sy = (int)lrintf(pv[P_DL_SYNC]);
-    float sec = sy > 0 && bpm > 0 ? 60.0f / bpm * KR_SYNC_BEATS[sy] : 0.002f + 2.7f * pv[P_DL_TIME] * pv[P_DL_TIME];
-    float want = clampf(sec * sr, 2.0f, (float)(f->dbn - 4));
-    if (f->dtime < 0) f->dtime = want;
-    const float fb = pv[P_DL_FB] * 0.98f;
-    const int ping = (int)lrintf(pv[P_DL_PING]);
-    const float lpa = 1.0f - expf(-TWO_PI * 6500.0f / sr);
-    /* ping-pong: the repeats start on the left, the right ones a feedback quieter - balanced here, so the
-       echoes sit as loud on each side (pairs: left, right, then the next pair a feedback lower) */
-    float pgl = 1.0f, pgr = 1.0f;
-    if (ping) {
-        const float g = fb > 0.35f ? fb : 0.35f;
-        pgl = sqrtf((1.0f + fb * fb) / (1.0f + fb * fb / (g * g)));
-        pgr = pgl / g;
-    }
+    swtd_delay_cfg_t c;
+    c.time = sy > 0 && bpm > 0 ? 60.0f / bpm * KR_SYNC_BEATS[sy] : 0.002f + 2.7f * pv[P_DL_TIME] * pv[P_DL_TIME];
+    int ri = (int)lrintf(pv[P_DL_RTIME]);
+    c.ratio = SWTD_DL_RATIO[ri < 0 ? 0 : ri >= SWTD_DL_NRATIO ? SWTD_DL_NRATIO - 1 : ri];
+    c.fb = pv[P_DL_FB] * 0.98f;
+    c.mode = (int)lrintf(pv[P_DL_PING]);
+    c.mono = pv[P_DL_MONO] > 0.5f;
+    c.tone = 6500.0f;
     const float dm = (mix - f->dmix_s) / (float)n;
-    const int N = f->dbn;
     for (int i = 0; i < n; i++) {
-        f->dtime += (want - f->dtime) * 0.0005f;
         f->dmix_s += dm;
-        float rp = (float)f->dbw - f->dtime;
-        while (rp < 0) rp += (float)N;
-        int a = (int)rp; float fr = rp - (float)a; int a1 = a + 1 >= N ? 0 : a + 1;
-        float yl = f->db[0][a] + (f->db[0][a1] - f->db[0][a]) * fr;
-        float yr = f->db[1][a] + (f->db[1][a1] - f->db[1][a]) * fr;
-        f->dlpf[0] += lpa * (yl - f->dlpf[0]);
-        f->dlpf[1] += lpa * (yr - f->dlpf[1]);
-        float xl = l[i], xr = r[i];
-        if (ping) {
-            /* (the input into the left, each repeat crossing over) */
-            f->db[0][f->dbw] = tanh_s((xl + xr) * 0.5f + f->dlpf[1] * fb);
-            f->db[1][f->dbw] = tanh_s(f->dlpf[0] * fb);
-        } else {
-            f->db[0][f->dbw] = tanh_s(xl + f->dlpf[0] * fb);
-            f->db[1][f->dbw] = tanh_s(xr + f->dlpf[1] * fb);
-        }
-        f->dbw = f->dbw + 1 >= N ? 0 : f->dbw + 1;
+        float xl = l[i], xr = r[i], wl, wr;
+        swtd_delay_tick(&f->dl, &c, xl, xr, &wl, &wr);
         float m = f->dmix_s;
-        l[i] = xl * (1.0f - m) + yl * m * 1.6f * pgl;
-        r[i] = xr * (1.0f - m) + yr * m * 1.6f * pgr;
+        l[i] = xl * (1.0f - m) + wl * m * 1.6f;
+        r[i] = xr * (1.0f - m) + wr * m * 1.6f;
     }
 }
 

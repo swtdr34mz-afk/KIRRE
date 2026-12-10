@@ -495,7 +495,7 @@ juce::String Shell::context(int i) const
     if (i <= P_DST_LEVEL) return "distortion";
     if (i <= P_PH_MIX) return "phaser";
     if (i <= P_CH_MIX) return "chorus";
-    if (i <= P_DL_MIX) return "delay";
+    if (i <= P_DL_MONO) return "delay";
     if (i <= P_RV_MIX) return "reverb";
     return "system";
 }

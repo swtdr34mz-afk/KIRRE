@@ -202,7 +202,7 @@ void Palette::layout(float width, float height)
         { "DISTORTION", { Sl(P_DST_TYPE, "type"), F(P_DST_DRIVE, "drive"), F(P_DST_TONE, "rolloff"), F(P_DST_MIX, "mix"), F(P_DST_LEVEL, "level") } },
         { "PHASER / CHORUS", { F(P_PH_RATE, "ph.rate"), F(P_PH_DEPTH, "ph.depth"), F(P_PH_FB, "ph.fdbk"), F(P_PH_MIX, "ph.mix"), Sl(P_CH_MODE, "chorus"),
                                F(P_CH_RATE, "rate"), F(P_CH_DEPTH, "depth"), F(P_CH_FB, "fdbk"), F(P_CH_MIX, "mix") } },
-        { "DELAY / REVERB", { F(P_DL_TIME, "time"), Sl(P_DL_SYNC, "clock", P_DL_PING, "mode"), F(P_DL_FB, "fdbk"), F(P_DL_MIX, "dly mix"),
+        { "DELAY / REVERB", { F(P_DL_TIME, "time"), Sl(P_DL_SYNC, "clock", P_DL_PING, "mode"), Sl(P_DL_RTIME, "r time"), L(P_DL_MONO, "mono", OFFON), F(P_DL_FB, "fdbk"), F(P_DL_MIX, "dly mix"),
                               F(P_RV_SIZE, "rv time"), F(P_RV_PRE, "pre"), F(P_RV_DARK, "dark"), F(P_RV_DAMP, "damp"), F(P_RV_MIX, "rv mix") } },
         { "MASTER", { F(P_VOLUME, "volume"), F(P_TUNE, "tune") } },
     };

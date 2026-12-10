@@ -21,7 +21,7 @@
  *   ARPEGGIATOR    UP, DOWN, UP & DOWN, CHORD, RANDOM over 1..3 octaves, 16 patterns, the division, GATE, its own
  *                  tempo or the host's, HOLD
  *   effects        EQ (low shelf, two sweepable bands with their Q, high shelf; each its frequency), FORMANT, DISTORTION (soft / hard rectifier, bit crusher I / II, gnasher), PHASER,
- *                  CHORUS / FLANGER / DOUBLER / SLAPBACK, DELAY (stereo or ping-pong, synced or free), REVERB; a
+ *                  CHORUS / FLANGER / DOUBLER / SLAPBACK, DELAY (stereo / ping-pong / pong-ping, its own right time, mono; synced or free), REVERB; a
  *                  limiter at the end
  *   playing        GLIDE, MONO (legato glide), BEND RANGE; MPE (each note its own bend, pressure and slide)
  *
@@ -70,7 +70,7 @@ enum {
     P_DST_TYPE, P_DST_DRIVE, P_DST_TONE, P_DST_MIX, P_DST_LEVEL,
     P_PH_RATE, P_PH_DEPTH, P_PH_FB, P_PH_MIX,
     P_CH_MODE, P_CH_RATE, P_CH_DEPTH, P_CH_FB, P_CH_MIX,
-    P_DL_TIME, P_DL_SYNC, P_DL_FB, P_DL_PING, P_DL_MIX,
+    P_DL_TIME, P_DL_SYNC, P_DL_FB, P_DL_PING, P_DL_MIX, P_DL_RTIME, P_DL_MONO,
     P_RV_SIZE, P_RV_PRE, P_RV_DARK, P_RV_DAMP, P_RV_MIX,
     /* the instrument (not the patch's) */
     P_VOICES, P_TUNE, P_VOLUME, P_MPE, P_MPE_RANGE,
