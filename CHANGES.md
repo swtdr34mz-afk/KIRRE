@@ -8,6 +8,7 @@ Discord post follow.
 
 ## Unreleased
 - [minor] Delay: new PONG-PING mode, the right side can run at its own time (3/4, 2/3, 1/2 … 2x of the left), and a MONO switch – on the FADERS page (idea: MichealW)
+- Fix: on the FADERS page the lower list windows (LFO clock, matrix targets, arp range …) stay inside their section
 
 ## 0.3.14
 - Fix: knobs and caps are fully solid - nothing shows through them anymore.

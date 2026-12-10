@@ -202,7 +202,7 @@ void Palette::layout(float width, float height)
         { "DISTORTION", { Sl(P_DST_TYPE, "type"), F(P_DST_DRIVE, "drive"), F(P_DST_TONE, "rolloff"), F(P_DST_MIX, "mix"), F(P_DST_LEVEL, "level") } },
         { "PHASER / CHORUS", { F(P_PH_RATE, "ph.rate"), F(P_PH_DEPTH, "ph.depth"), F(P_PH_FB, "ph.fdbk"), F(P_PH_MIX, "ph.mix"), Sl(P_CH_MODE, "chorus"),
                                F(P_CH_RATE, "rate"), F(P_CH_DEPTH, "depth"), F(P_CH_FB, "fdbk"), F(P_CH_MIX, "mix") } },
-        { "DELAY / REVERB", { F(P_DL_TIME, "time"), Sl(P_DL_SYNC, "clock", P_DL_PING, "mode"), Sl(P_DL_RTIME, "r time"), L(P_DL_MONO, "mono", OFFON), F(P_DL_FB, "fdbk"), F(P_DL_MIX, "dly mix"),
+        { "DELAY / REVERB", { F(P_DL_TIME, "time"), Sl(P_DL_SYNC, "clock"), L(P_DL_PING, "mode", { "stereo", "ping-pong", "pong-ping" }), Sl(P_DL_RTIME, "r time"), L(P_DL_MONO, "mono", OFFON), F(P_DL_FB, "fdbk"), F(P_DL_MIX, "dly mix"),
                               F(P_RV_SIZE, "rv time"), F(P_RV_PRE, "pre"), F(P_RV_DARK, "dark"), F(P_RV_DAMP, "damp"), F(P_RV_MIX, "rv mix") } },
         { "MASTER", { F(P_VOLUME, "volume"), F(P_TUNE, "tune") } },
     };
@@ -259,8 +259,10 @@ void Palette::layout(float width, float height)
                     if (c.p2 >= 0) {
                         int p2 = c.p2;
                         auto s2 = std::make_unique<PSelect>(shell, [p2] { return p2; }, c.l2);
-                        s2->setBounds((int)(cx + 6), (int)(cy + 118), (int)(cw - 14), 44);
-                        labels.push_back({ { cx + cw * 0.5f, cy + 106.0f }, c.l2 });
+                        /* (the lower window kept inside its section, however low the row) */
+                        const float y2 = juce::jmin(cy + 118.0f, y + rowH - 54.0f);
+                        s2->setBounds((int)(cx + 6), (int)y2, (int)(cw - 14), 44);
+                        labels.push_back({ { cx + cw * 0.5f, y2 - 12.0f }, c.l2 });
                         addAndMakeVisible(*s2); ctrls.push_back(std::move(s2));
                     }
                 }
