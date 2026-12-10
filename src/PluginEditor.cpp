@@ -633,6 +633,21 @@ KrEditor::KrEditor(KrProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     setResizable(true, true);
     shell.onLayout = [this] { fitLayout(); };
     fitLayout();
+    if (welcome::pending("KIRRE")) {
+        welcome::Card::Info wi;
+        wi.plugin = "KIRRE";
+        wi.title = "KIRRE";
+        wi.glow = juce::Colour(0xff2fe3ff);
+        for (int i = 1; i < KR_NPRESETS && i <= 3; i++)
+            { juce::String n(KR_PRESETS[i].name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<KrEditor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 /* the window at the scale kept for it (never larger than the screen) */
@@ -655,6 +670,8 @@ KrEditor::~KrEditor() { KrProcessor::rememberUi(proc.uiScale.load(), proc.uiPale
 
 void KrEditor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));
     if (ready) proc.uiScale.store(s);

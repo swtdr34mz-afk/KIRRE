@@ -35,7 +35,7 @@ static void wav(const char *path, const float *l, const float *r, int n)
 static void load(kr_t *u, int preset)
 {
     float v[KR_NPARAM];
-    kr_preset_values(preset, v);
+    kr_legacy_values(preset, v);
     for (int i = 0; i < KR_NPARAM; i++) kr_param(u, i, v[i]);
 }
 
@@ -93,6 +93,7 @@ static int play(kr_t *u, float *l, float *r, int total)
 
 int main(int argc, char **argv)
 {
+    CHECK(KR_NPRESETS == 4, "factory: INIT + 3 SIGNATURE");
     int levels = argc > 1 && !strcmp(argv[1], "--levels");
 #if defined(__SSE__) || defined(__x86_64__)
     _mm_setcsr(_mm_getcsr() | 0x8040);          /* (denormals flushed, as in the plugin) */
@@ -102,7 +103,7 @@ int main(int argc, char **argv)
     char path[256];
     double cpu_total = 0;
     printf("%-18s %-6s %8s %8s\n", "patch", "cat", "peak", "loud dB");
-    for (int p = 0; p < KR_NPRESETS; p++) {
+    for (int p = 0; p < KR_NLEGACY; p++) {
         kr_t *u = kr_new(SR);
         load(u, p);
         clock_t c0 = clock();
@@ -115,20 +116,20 @@ int main(int argc, char **argv)
             kr_t *w = kr_new(SR); load(w, p); kr_param(w, P_LEVEL, 100.0f / 127.0f);
             play(w, l, r, N);
             stats_t z = stats(l, r, N);
-            printf("LEVEL \t%s\t%.2f\t%.4f\n", KR_PRESETS[p].name, 20 * log10f(loud(l, r, N) + 1e-9f), z.peak);
+            printf("LEVEL \t%s\t%.2f\t%.4f\n", KR_LEGACY[p].name, 20 * log10f(loud(l, r, N) + 1e-9f), z.peak);
             kr_free(w);
         }
-        printf("%-18s %-6s %8.3f %8.1f   (%.0f%% of real time)\n", KR_PRESETS[p].name, KR_PRESETS[p].category, s.peak,
+        printf("%-18s %-6s %8.3f %8.1f   (%.0f%% of real time)\n", KR_LEGACY[p].name, KR_LEGACY[p].category, s.peak,
                20 * log10f(loud(l, r, N) + 1e-9f), cpu / 9.0 * 100);
-        CHECK(!s.nan, "%s: NaN", KR_PRESETS[p].name);
-        CHECK(s.peak > 0.02f, "%s: (almost) silent: %.4f", KR_PRESETS[p].name, s.peak);
-        CHECK(s.peak < 0.999f, "%s: at full scale: %.3f", KR_PRESETS[p].name, s.peak);
-        snprintf(path, sizeof path, "out/%02d-%s.wav", p, KR_PRESETS[p].name);
+        CHECK(!s.nan, "%s: NaN", KR_LEGACY[p].name);
+        CHECK(s.peak > 0.02f, "%s: (almost) silent: %.4f", KR_LEGACY[p].name, s.peak);
+        CHECK(s.peak < 0.999f, "%s: at full scale: %.3f", KR_LEGACY[p].name, s.peak);
+        snprintf(path, sizeof path, "out/%02d-%s.wav", p, KR_LEGACY[p].name);
         for (char *c = path + 4; *c; c++) if (*c == ' ' || *c == '/' || *c == '&') *c = '_';
         if (!levels) wav(path, l, r, N);
         kr_free(u);
     }
-    printf("CPU: %.1f%% of one core (on average, at %d Hz)\n", cpu_total / (9.0 * KR_NPRESETS) * 100, SR);
+    printf("CPU: %.1f%% of one core (on average, at %d Hz)\n", cpu_total / (9.0 * KR_NLEGACY) * 100, SR);
     if (levels) { free(l); free(r); return 0; }
 
     /* every wave (both oscillators), every filter type in every routing, every distortion, chorus mode and the
@@ -277,12 +278,12 @@ int main(int argc, char **argv)
        with the same keys on the new patch alone, so a patch that rings on by design does not count */
     {
         static float hl[1024], hr[1024], hv[KR_NPARAM];
-        for (int k = 0; k < KR_NPRESETS; k++) {
-            int k2 = (k + 1) % KR_NPRESETS;
+        for (int k = 0; k < KR_NLEGACY; k++) {
+            int k2 = (k + 1) % KR_NLEGACY;
             double res[2];
             for (int pass = 0; pass < 2; pass++) {
                 kr_t *w = kr_new(SR);
-                kr_preset_values(pass ? k2 : k, hv);
+                kr_legacy_values(pass ? k2 : k, hv);
                 for (int i = 0; i < KR_NPARAM; i++) kr_param(w, i, hv[i]);
                 double s2 = 0;
                 int total = SR / 10 + (pass ? 0 : SR / 10) + SR / 20 + SR * 12 + SR / 10;
@@ -290,7 +291,7 @@ int main(int argc, char **argv)
                     if (step == 0) { int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; kr_render(w, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 1) { kr_note_on(w, 60, 0.8f); kr_note_on(w, 64, 0.8f); int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; kr_render(w, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 2) {
-                        if (!pass) { kr_preset_values(k2, hv); for (int i = 0; i < KR_NPARAM; i++) kr_param(w, i, hv[i]); }
+                        if (!pass) { kr_legacy_values(k2, hv); for (int i = 0; i < KR_NPARAM; i++) kr_param(w, i, hv[i]); }
                         int M = SR / 20; while (M > 0) { int m = M > 1024 ? 1024 : M; kr_render(w, hl, hr, m); M -= m; t += m; }
                         kr_note_off(w, 60); kr_note_off(w, 64);
                         continue;
@@ -322,7 +323,7 @@ int main(int argc, char **argv)
         static float fl[64], fr[64], pv[KR_NPARAM];
         for (int it = 0; it < 120; it++) {
             kr_t *w = kr_new(48000.0f);
-            kr_preset_values(it % KR_NPRESETS, pv);
+            kr_legacy_values(it % KR_NLEGACY, pv);
             for (int i = 0; i < KR_NPARAM; i++) kr_param(w, i, it >= 30 ? RNDV(i) : pv[i]);
             NOTE(48); NOTE(55); NOTE(60); NOTE(64);
             for (int b = 0; b < 48000 / 64; b++) {
@@ -359,7 +360,7 @@ int main(int argc, char **argv)
         const char *worstWhat = "";
         for (unsigned e = 0; e < sizeof evs / sizeof evs[0]; e++) {
             kr_t *w = kr_new(48000.0f);
-            kr_preset_values(0, pv);
+            kr_legacy_values(0, pv);
             pv[evs[e].p] = evs[e].from;
             for (int i = 0; i < KR_NPARAM; i++) kr_param(w, i, pv[i]);
             NOTE(48); NOTE(55); NOTE(60);

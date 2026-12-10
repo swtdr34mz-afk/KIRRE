@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (KIRRE) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "SwtdWelcome.h"
 #include <cmath>
 #include <mutex>
 
@@ -56,6 +57,7 @@ KrProcessor::KrProcessor()
     engine = kr_new(44100.0f);
     uiScale.store(lastScale());
     uiPalette.store(lastPalette());
+    keepLegacyBank();
     loadUserPresets();
     loadPatch(1);   /* (a new instance opens with the first patch after INIT) */
 }
@@ -286,11 +288,37 @@ juce::File KrProcessor::presetFolder()
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("KIRRE").getChildFile("Patches");
 }
 
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had the plugin before keeps the old bank,
+ * written once as their own into the Legacy folder (new players start without it). Their own are never touched. */
+void KrProcessor::keepLegacyBank()
+{
+    bool usedBefore = settingsFile().existsAsFile() || presetFolder().getParentDirectory().isDirectory();
+    if (!welcome::firstRun("KIRRE", usedBefore))
+        return;
+    auto folder = presetFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    std::vector<float> v((size_t)KR_NPARAM);
+    for (int k = 0; k < KR_NLEGACY; k++) {
+        kr_legacy_values(k, v.data());
+        juce::XmlElement xml("KIRREPATCH");
+        xml.setAttribute("name", juce::String(KR_LEGACY[k].name));
+        xml.setAttribute("version", 1);
+        for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(kr_param_info(i)->id, (double)v[(size_t)i]);
+        auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(KR_LEGACY[k].name) + ".kirre");
+        if (!f.existsAsFile())
+            xml.writeTo(f);
+    }
+}
+
 void KrProcessor::loadUserPresets()
 {
     userPresets.clear();
     auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.kirre");
     files.sort();
+    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.kirre");
+    old.sort();
+    files.addArray(old);   /* (the old bank after the player's own) */
     std::vector<float> def((size_t)KR_NPARAM);
     kr_preset_values(0, def.data());
     for (auto &f : files)
