@@ -6,6 +6,7 @@
 #include "SwtdWelcome.h"
 #include <cmath>
 #include <mutex>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String krValueText(int i, float v)
@@ -65,7 +66,7 @@ KrProcessor::KrProcessor()
 
 static juce::File settingsFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("KIRRE").getChildFile("settings.xml");
+    return swtd::folder::of("KIRRE").getChildFile("settings.xml");
 }
 float KrProcessor::lastScale()
 {
@@ -286,7 +287,7 @@ const juce::String KrProcessor::getProgramName(int index)
 
 juce::File KrProcessor::presetFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("KIRRE").getChildFile("Patches");
+    return swtd::folder::of("KIRRE").getChildFile("Patches");
 }
 
 /* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had the plugin before keeps the old bank,
