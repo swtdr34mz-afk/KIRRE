@@ -3,6 +3,7 @@
 /* What the panel's parts do: the fonts, the controls (knobs, the VALUE dial, keys, LED lists), the LCD and what it
  * shows, the patches (the list, stepping, WRITE, COMPARE), the window (its size kept). */
 #include "PluginEditor.h"
+#include "SwtdPresets.h"
 #include "BinaryData.h"
 #include "Art.h"
 #include "Theme.h"
@@ -529,8 +530,9 @@ void Shell::choosePatch(juce::Component *near)
     }
     if (!proc.userPresets.empty()) {
         juce::PopupMenu sub;
-        for (int i = 0; i < (int)proc.userPresets.size(); i++)
-            sub.addItem(KR_NPRESETS + i + 1, programNumber(KR_NPRESETS + i) + "  " + proc.userPresets[(size_t)i].name, true, KR_NPRESETS + i == cur);
+        swtd::presets::addGrouped(sub, proc.userCategories, cur - KR_NPRESETS, [&](juce::PopupMenu &t, int i) {
+            t.addItem(KR_NPRESETS + i + 1, programNumber(KR_NPRESETS + i) + "  " + proc.userPresets[(size_t)i].name, true, KR_NPRESETS + i == cur);
+        });
         m.addSubMenu("USER", sub, true, nullptr, cur >= KR_NPRESETS);
     }
     /* the user's own patches' folder: open it, or take patches into it (files, or a zip of them) */
