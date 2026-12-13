@@ -138,6 +138,9 @@ void KrProcessor::uiBend(float v)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void KrProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, false))
+        return;
     /* MPE on: channel 1 speaks for all (the master), 2..16 each for its own note - its bend, pressure, slide (CC 74) */
     const int chn = m.getChannel();
     const int ch = chn;
@@ -376,6 +379,7 @@ int KrProcessor::savePreset(const juce::String &name)
 void KrProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
     xml->setAttribute("hostProgram", hostProgram);
@@ -402,7 +406,9 @@ void KrProcessor::setStateInformation(const void *data, int size)
     }
     uiScale.store((float)juce::jlimit(0.25, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale())));
     uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
-    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    auto mlState = juce::ValueTree::fromXml(*xml);
+    midiLearn.load(mlState, *this);
+    apvts.replaceState(mlState);
     comparing = false;
     std::vector<float> v;
     programValues(program, v);

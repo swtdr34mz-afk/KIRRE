@@ -7,11 +7,14 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "kr.h"
+#include "SwtdMidiLearn.h"
 #include "presets.h"
 
-class KrProcessor : public juce::AudioProcessor
+class KrProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     KrProcessor();
     ~KrProcessor() override;
 
