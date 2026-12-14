@@ -41,6 +41,8 @@ struct kr {
     swtd_vcm_card_t vcm[KR_MAXVOICE];   /* VCM: each voice its own small, fixed character */
     float vcm_amt;
     float sr, v[KR_NPARAM];
+    float tg[KR_NPARAM], s1[KR_NPARAM];   /* the knobs' targets and the first of two smoothing stages (v: the second) */
+    int sm_live;                         /* (rendering: knobs glide from now on) */
     voice_t vo[KR_MAXVOICE];
     int nvoice;
     unsigned clock;
@@ -141,6 +143,7 @@ kr_t *kr_new(float sr)
     kr_t *s = (kr_t *)calloc(1, sizeof(kr_t));
     if (!s) return 0;
     for (int p = 0; p < KR_NPARAM; p++) s->v[p] = kr_param_info(p)->def;
+    for (int i_ = 0; i_ < KR_NPARAM; i_++) s->tg[i_] = s->s1[i_] = s->v[i_];
     s->rnd = 0x9E3779B9u;
     s->bright = 0.5f;
     for (int c = 0; c < 17; c++) s->chslide[c] = 0.5f;
@@ -172,11 +175,36 @@ void kr_set_rate(kr_t *s, float sr)
 
 static void voice_release(kr_t *s, voice_t *v);
 
+/* knobs glide (two stages of 12 ms): a host's automation in big blocks and a knob's steps make no stairs, no zipper;
+   choices and switches jump */
+static int sm_ok(int p)
+{
+    int k = kr_param_info(p)->kind;
+    return (k == PK_UNI || k == PK_BI);
+}
+static void sm_set(kr_t *s, int p, float x)
+{
+    s->tg[p] = x;
+    if (!s->sm_live || !sm_ok(p)) s->v[p] = s->s1[p] = x;
+}
+static void sm_run(kr_t *s, int m)
+{
+    s->sm_live = 1;
+    const float k = 1.0f - expf(-(float)m / (0.012f * s->sr));
+    for (int p = 0; p < KR_NPARAM; p++) {
+        float t = s->tg[p];
+        if (s->v[p] == t && s->s1[p] == t) continue;
+        s->s1[p] += (t - s->s1[p]) * k;
+        s->v[p] += (s->s1[p] - s->v[p]) * k;
+        if (fabsf(s->v[p] - t) < 1e-6f && fabsf(s->s1[p] - t) < 1e-6f) s->v[p] = s->s1[p] = t;
+    }
+}
+
 void kr_param(kr_t *s, int p, float v)
 {
     if (p < 0 || p >= KR_NPARAM) return;
     float m = kr_param_max(p);
-    s->v[p] = clampf(v, 0.0f, m);
+    sm_set(s, p, clampf(v, 0.0f, m));
     if (p == P_VOICES) {
         int n = VOICES[ch(s, P_VOICES)];
         for (int i = n; i < KR_MAXVOICE; i++) s->vo[i].on = 0;
@@ -188,7 +216,7 @@ void kr_param(kr_t *s, int p, float v)
         s->arp_sounding = 0; s->arp_latched = 0; s->arp_n = 0; s->arp_ncur = 0;
     }
 }
-float kr_get(const kr_t *s, int p) { return p >= 0 && p < KR_NPARAM ? s->v[p] : 0.0f; }
+float kr_get(const kr_t *s, int p) { return p >= 0 && p < KR_NPARAM ? s->tg[p] : 0.0f; }
 
 void kr_transport(kr_t *s, double bpm, double ppq, int playing) { s->bpm = bpm; s->ppq = ppq; s->playing = playing; }
 
@@ -859,6 +887,7 @@ void kr_render(kr_t *s, float *l, float *r, int n)
     int pos = 0;
     while (pos < n) {
         int m = n - pos < CHUNK ? n - pos : CHUNK;
+        sm_run(s, m);
         float *L = l + pos, *R = r + pos;
         for (int i = 0; i < m; i++) L[i] = R[i] = 0.0f;
         arp_run(s, m);
