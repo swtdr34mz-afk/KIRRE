@@ -10,6 +10,9 @@
 #include "swtd_out.h"
 #include <stdlib.h>
 #include <string.h>
+#ifndef RES_TOP_CUT
+#define RES_TOP_CUT 0.4f
+#endif
 
 #define TWO_PI 6.28318530718f
 #define PI_F 3.14159265359f
@@ -323,6 +326,11 @@ static void ladder_coef(ladder_c *c, int type, float fc, float res, float sr)
     float g = tanf(PI_F * clampf(fc, 10.0f, sr * 0.45f) / sr);
     c->G = g / (1.0f + g);
     c->k = 4.1f * res * res * (type <= FT_LP24 ? 1.0f : 0.9f);
+    {   /* the resonance gives out towards the very top, as an analogue filter's does: no piercing whistle with CUTOFF
+         * and RESONANCE all the way up (from 10 kHz to 17.5 kHz; below as before) */
+        float t = clampf((log2f(clampf(fc, 10.0f, sr * 0.45f)) - 13.29f) * (1.0f / 0.81f), 0.0f, 1.0f);
+        c->k *= 1.0f - RES_TOP_CUT * t * (2.0f - t);
+    }
     c->comp = 1.0f + 0.6f * c->k * (type <= FT_LP24 ? 1.0f : 0.3f);
     static const float M[NFT][5] = {
         { 0, 0, 1, 0, 0 },          /* LP 12 */
