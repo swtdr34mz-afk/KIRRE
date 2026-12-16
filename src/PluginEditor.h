@@ -350,6 +350,7 @@ public:
 
     Palette palette;
     PanelView panel;
+    swtd::KofiButton kofi;   /* left of the maker's plaque, on its height */
     szoom::Driver zoom;
     std::unique_ptr<juce::TextEditor> nameEntry;
 private:
