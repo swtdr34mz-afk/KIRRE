@@ -419,7 +419,7 @@ static void voice_render(kr_t *s, voice_t *v, float *l, float *r, int n)
     }
     /* ------------------------------------------------ pitch */
     float bend = s->bend * (float)ch(s, P_BEND) + (mpe ? v->mbend : 0.0f);
-    float base = v->pitch + bend + bp(s, P_TUNE) * 0.5f + v->det * 0.01f + md[MD_PITCH] * 24.0f + vk->cents * 0.01f;   /* (VCM) */
+    float base = v->pitch + bend + bp(s, P_TUNE) * 0.5f + v->det * 0.01f + md[MD_PITCH] * 24.0f + swtd_vcm_cents(vk, v->pitch) * 0.01f;   /* (VCM) */
     float p1 = base + (float)(ch(s, P_O1_TUNE) - 24) + sgnsq(bp(s, P_O1_LFO1)) * 12.0f * lfo[0] + md[MD_O1_PITCH] * 24.0f;
     float p2 = base + (float)(ch(s, P_O2_TUNE) - 24) + bp(s, P_O2_DETUNE) * 0.5f + sgnsq(bp(s, P_O2_LFO1)) * 12.0f * lfo[0] + md[MD_O2_PITCH] * 24.0f;
     float f1 = clampf(n2f(p1), 1.0f, sr * 0.45f), f2 = clampf(n2f(p2), 1.0f, sr * 0.45f);
