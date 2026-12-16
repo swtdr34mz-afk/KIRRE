@@ -385,6 +385,7 @@ Shell::Shell(KrProcessor &p)
 {
     addChildComponent(palette);
     addAndMakeVisible(panel);
+    addAndMakeVisible(kofi);
     palette.layout(panel.width(), panel.height());
     palette.setVisible(paletteOpen());
     panel.setVisible(!paletteOpen());
@@ -401,6 +402,7 @@ void Shell::setPalette(bool open)
     proc.uiPalette.store(open ? 1 : 0);
     palette.setVisible(open);
     panel.setVisible(!open);
+    kofi.setVisible(!open);
     resized();
     if (onLayout) onLayout();
 }
@@ -409,6 +411,9 @@ void Shell::resized()
 {
     panel.setBounds(0, 0, (int)panel.width(), (int)panel.height());
     palette.setBounds(0, 0, (int)panel.width(), (int)panel.height());
+    /* Ko-fi: left of the plaque (116 wide + its 3 px recess), 12 apart, same centre height */
+    kofi.setBounds(juce::Rectangle<int>(22, 22).withCentre(juce::Point<int>((int)panel.plaquePos().x - 84, (int)panel.plaquePos().y)));
+    kofi.setVisible(!paletteOpen());
     zoom.resized();
 }
 Shell::~Shell() { stopTimer(); }
