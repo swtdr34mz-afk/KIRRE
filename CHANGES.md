@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.15
 - New: a small Ko-fi button beside the maker's plaque (and the cup has a rim now). <!-- no-announce -->
 
 ## 0.5.14
