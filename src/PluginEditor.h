@@ -183,6 +183,7 @@ public:
     std::vector<kr_art::Zone> zones() const;
     void renderFaceNow(float scale);
     float width() const { return W; }
+    juce::Point<float> plaquePos() const { return plaque; }   /* (the Ko-fi button sits beside it) */
     float height() const { return H; }
     std::vector<szoom::Section> zoomSections() const;
     juce::Rectangle<float> sectionArea(const juce::String &name) const;

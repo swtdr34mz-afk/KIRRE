@@ -412,7 +412,7 @@ void Shell::resized()
     panel.setBounds(0, 0, (int)panel.width(), (int)panel.height());
     palette.setBounds(0, 0, (int)panel.width(), (int)panel.height());
     /* Ko-fi: left of the plaque (116 wide + its 3 px recess), 12 apart, same centre height */
-    kofi.setBounds(juce::Rectangle<int>(22, 22).withCentre(juce::Point<int>((int)panel.plaque.x - 84, (int)panel.plaque.y)));
+    kofi.setBounds(juce::Rectangle<int>(22, 22).withCentre(juce::Point<int>((int)panel.plaquePos().x - 84, (int)panel.plaquePos().y)));
     kofi.setVisible(!paletteOpen());
     zoom.resized();
 }
