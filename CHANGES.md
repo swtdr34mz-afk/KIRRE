@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- All select keys (SUBS, FILTERS, ENVELOPES, LFO, MOD MATRIX) work like EFFECTS now: the LED says that part is in use and goes off when it is not, the key held down shows which one the knobs edit. Before, the selected key stayed lit, which looked stuck.
 
 ## 1.1
 - Fix: the window opens again at once - the drawn panel stays ready while the plugin is loaded instead of being drawn anew every time <!-- no-announce -->
