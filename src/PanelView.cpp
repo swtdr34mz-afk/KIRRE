@@ -209,6 +209,8 @@ void PanelView::build()
     auto &S = shell;
     auto &P = S.proc;
     auto onoff = [&P](int p) { return [&P, p] { return P.value(p) > 0.5f ? 1.0f : 0.0f; }; };
+    /* select keys: the LED says the part is in use, the key held down says the knobs show it */
+    auto selKey = [](Button *b, std::function<bool()> sel) { b->latched = std::move(sel); };
     auto toggle = [&S, &P](int p) {
         return [&S, &P, p] {
             auto *par = P.param(p);
@@ -301,9 +303,9 @@ void PanelView::build()
 
         section({ x, y, 330, H2 }, "SUBS");
         for (int k = 0; k < 2; k++)
-            button(juce::String("sub ") + juce::String(k + 1), x + 60 + 90.0f * (float)k, y + 140, "sub " + juce::String(k + 1),
+            selKey(button(juce::String("sub ") + juce::String(k + 1), x + 60 + 90.0f * (float)k, y + 140, "sub " + juce::String(k + 1),
                    [&S, k] { S.subSel = k; S.touched(S.subP(1)); },
-                   [&S, &P, k] { return S.subSel == k ? 1.0f : P.value(k ? P_S2_LEVEL : P_S1_LEVEL) > 0.001f ? 0.22f : 0.0f; });
+                   [&P, k] { return P.value(k ? P_S2_LEVEL : P_S1_LEVEL) > 0.001f ? 1.0f : 0.0f; }), [&S, k] { return S.subSel == k; });
         leds([&S] { return S.subP(0); }, { "saw", "square", "pulse", "triangle" }, x + 206, y + 70, 120, 32);
         knob([&S] { return S.subP(1); }, "level", x + 66, y + 310, KD);
         knob([&S] { return S.subP(3); }, "detune", x + 178, y + 310, KD, true);
@@ -339,9 +341,9 @@ void PanelView::build()
         float x = X0, y = R3;
         section({ x, y, 900, H3 }, "FILTERS");
         for (int k = 0; k < 2; k++)
-            button(juce::String("filter ") + juce::String(k + 1), x + 60 + 90.0f * (float)k, y + 130, "filter " + juce::String(k + 1),
+            selKey(button(juce::String("filter ") + juce::String(k + 1), x + 60 + 90.0f * (float)k, y + 130, "filter " + juce::String(k + 1),
                    [&S, k] { S.fSel = k; S.touched(S.filterP(1)); },
-                   [&S, &P, k] { return S.fSel == k ? 1.0f : (k == 1 && (int)std::lround(P.value(P_F_ROUTE)) != FR_SINGLE) ? 0.22f : 0.0f; });
+                   [&P, k] { return (k == 0 || (int)std::lround(P.value(P_F_ROUTE)) != FR_SINGLE) ? 1.0f : 0.0f; }), [&S, k] { return S.fSel == k; });
         group("ROUTING", x + 20, x + 214, y + 212);
         leds(fixed(P_F_ROUTE), { "single", "serial", "parallel", "dual stereo" }, x + 22, y + 244, 190, 30);
         leds([&S] { return S.filterP(0); }, { "lp 12", "lp 24", "bp 12", "bp 24", "hp 12", "hp 24" }, x + 236, y + 74, 120, 32);
@@ -358,20 +360,27 @@ void PanelView::build()
         section({ x, y, 560, H3 }, "ENVELOPES");
         const char *en[3] = { "amp", "filter", "aux" };
         for (int k = 0; k < 3; k++)
-            button(juce::String("eg ") + en[k], x + 64, y + 120 + 92.0f * (float)k, en[k], [&S, k] { S.egSel = k; S.touched(S.egP(0)); },
-                   [&S, k] { return S.egSel == k ? 1.0f : 0.0f; });
+            selKey(button(juce::String("eg ") + en[k], x + 64, y + 120 + 92.0f * (float)k, en[k], [&S, k] { S.egSel = k; S.touched(S.egP(0)); },
+                   [&P, k] {   /* amp: always; filter: when it moves a cutoff or a matrix slot; aux: when a slot uses it */
+                       if (k == 0) return 1.0f;
+                       if (k == 1 && (kr_bip(P.value(P_F1_ENV)) != 0.0f
+                                      || ((int)std::lround(P.value(P_F_ROUTE)) != FR_SINGLE && kr_bip(P.value(P_F2_ENV)) != 0.0f))) return 1.0f;
+                       for (int m = 0; m < KR_NSLOT; m++)
+                           if ((int)std::lround(P.value(P_M1_SRC + 3 * m)) == (k == 1 ? MS_EG2 : MS_EG3)
+                               && (int)std::lround(P.value(P_M1_DST + 3 * m)) != MD_OFF && kr_bip(P.value(P_M1_AMT + 3 * m)) != 0.0f) return 1.0f;
+                       return 0.0f;
+                   }), [&S, k] { return S.egSel == k; });
         const char *fn[5] = { "attack", "decay", "sustain", "release", "slope" };
         for (int k = 0; k < 5; k++) fader([&S, k] { return S.egP(k); }, fn[k], x + 172 + 88.0f * (float)k, y + 96, 222);
         x += 560 + G;
 
         section({ x, y, 480, H3 }, "LFO");
         for (int k = 0; k < 3; k++)
-            button(juce::String("lfo ") + juce::String(k + 1), x + 60, y + 120 + 92.0f * (float)k, "lfo " + juce::String(k + 1),
-                   [&S, k] { S.lfoSel = k; S.touched(S.lfoP(1)); }, [&S, &P, k] {
-                       if (S.lfoSel == k) return 1.0f;
-                       /* (it blinks, dimly, at its rate) */
-                       return P.lfoShown[k].load() > 0.0f ? 0.18f : 0.0f;
-                   });
+            selKey(button(juce::String("lfo ") + juce::String(k + 1), x + 60, y + 120 + 92.0f * (float)k, "lfo " + juce::String(k + 1),
+                   [&S, k] { S.lfoSel = k; S.touched(S.lfoP(1)); }, [&P, k] {
+                       /* (an LFO in use blinks at its rate) */
+                       return P.lfoShown[k].load() > 0.0f ? 1.0f : 0.0f;
+                   }), [&S, k] { return S.lfoSel == k; });
         knob([&S] { return S.lfoP(0); }, "shape", x + 172, y + 138, KD, false, KR_NLFOSHAPE);
         knob([&S] { return S.lfoP(1); }, "rate", x + 284, y + 138, KD);
         screen({ x + 338, y + 70, 118, 100 }, [&S, &P](juce::Graphics &g, juce::Rectangle<float> r) {
@@ -407,12 +416,11 @@ void PanelView::build()
         float x = X0, y = R4;
         section({ x, y, 660, H4 }, "MOD MATRIX");
         for (int k = 0; k < KR_NSLOT; k++)
-            button(juce::String("slot ") + juce::String(k + 1), x + 40 + 60.0f * (float)k, y + 150, juce::String(k + 1),
-                   [&S, k] { S.slotSel = k; S.touched(S.slotP(1)); }, [&S, &P, k] {
-                       if (S.slotSel == k) return 1.0f;
+            selKey(button(juce::String("slot ") + juce::String(k + 1), x + 40 + 60.0f * (float)k, y + 150, juce::String(k + 1),
+                   [&S, k] { S.slotSel = k; S.touched(S.slotP(1)); }, [&P, k] {
                        bool used = (int)std::lround(P.value(P_M1_SRC + 3 * k)) != MS_OFF && (int)std::lround(P.value(P_M1_DST + 3 * k)) != MD_OFF;
-                       return used ? 0.22f : 0.0f;
-                   });
+                       return used ? 1.0f : 0.0f;
+                   }), [&S, k] { return S.slotSel == k; });
         knob([&S] { return S.slotP(0); }, "source", x + 418, y + 150, KS, false, NMS);
         knob([&S] { return S.slotP(1); }, "target", x + 512, y + 150, KS);
         knob([&S] { return S.slotP(2); }, "amount", x + 606, y + 150, KS, true);
