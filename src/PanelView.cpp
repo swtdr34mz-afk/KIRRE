@@ -6,6 +6,7 @@
  * window grows; under a section zoom the section is drawn again on its own, sharp); the knobs, faders, keys, LEDs and
  * the display are drawn as they change. */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "BinaryData.h"
 #include "Art.h"
 #include "Theme.h"
@@ -211,7 +212,7 @@ void PanelView::build()
     auto toggle = [&S, &P](int p) {
         return [&S, &P, p] {
             auto *par = P.param(p);
-            par->beginChangeGesture(); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); par->endChangeGesture();
+            swtd::gestureBegin(par); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); swtd::gestureEnd(par);
             S.touched(p);
         };
     };
@@ -308,14 +309,14 @@ void PanelView::build()
         knob([&S] { return S.subP(3); }, "detune", x + 178, y + 310, KD, true);
         button("sub octave", x + 280, y + 310, "-1 oct", [&S, &P] {
             int p = S.subP(2);
-            auto *par = P.param(p); par->beginChangeGesture(); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); par->endChangeGesture();
+            auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); swtd::gestureEnd(par);
             S.touched(p);
         }, [&S, &P] { return P.value(S.subP(2)) > 0.5f ? 1.0f : 0.0f; })->param = [&S] { return S.subP(2); };
         x += 330 + G;
 
         section({ x, y, 290, H2 }, "HYPERSAW");
         withParam(button("hypersaw", x + 75, y + 140, "on", [&S, &P] {
-            auto *par = P.param(P_MODE); par->beginChangeGesture(); P.setValue(P_MODE, P.value(P_MODE) > 0.5f ? 0.0f : 1.0f); par->endChangeGesture();
+            auto *par = P.param(P_MODE); swtd::gestureBegin(par); P.setValue(P_MODE, P.value(P_MODE) > 0.5f ? 0.0f : 1.0f); swtd::gestureEnd(par);
             S.touched(P_MODE);
         }, onoff(P_MODE)), P_MODE);
         withParam(button("hs sub", x + 205, y + 140, "sub", toggle(P_HS_SUB), onoff(P_HS_SUB)), P_HS_SUB);
