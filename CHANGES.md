@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.3
 - All select keys (SUBS, FILTERS, ENVELOPES, LFO, MOD MATRIX) work like EFFECTS now: the LED says that part is in use and goes off when it is not, the key held down shows which one the knobs edit. Before, the selected key stayed lit, which looked stuck.
 
 ## 1.2
