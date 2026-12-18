@@ -4,6 +4,7 @@
  * parameters for the host (automation, MIDI learn through the host, saved with the project), the factory patches as
  * the host's programs, MIDI in, the host's tempo, the user's own patches, COMPARE. */
 #pragma once
+#include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "kr.h"
@@ -12,6 +13,9 @@
 
 class KrProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
