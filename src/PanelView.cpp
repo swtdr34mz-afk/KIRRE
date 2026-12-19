@@ -100,7 +100,7 @@ Button *PanelView::button(const juce::String &name, float x, float y, const juce
     if (labelSize < 22.0f) labelSize += 1.5f;
     auto *b = new Button(name);
     owned.emplace_back(b); addAndMakeVisible(b); buttons.push_back(b);
-    place(b, { (int)std::lround(x - 50), (int)std::lround(y - 50), 100, 100 });
+    place(b, { (int)std::lround(x - 32), (int)std::lround(y - 50), 64, 100 });   /* (as wide as key and glow: never over a neighbour, whose redraw cut the glow) */
     b->onPress = std::move(press);
     b->lit = std::move(lit);
     b->wear = usageOf(name);
@@ -209,11 +209,11 @@ void PanelView::build()
     auto &S = shell;
     auto &P = S.proc;
     auto onoff = [&P](int p) { return [&P, p] { return P.value(p) > 0.5f ? 1.0f : 0.0f; }; };
-    /* select keys, all alike: the LED full on says the knobs show this part, a dim glow says it is in use (an LFO's
-       blinks dimly at its rate); the keys always spring back up - a key drawn held down looked stuck */
+    /* select keys, all alike: one LED lit in the group - the part the knobs show; pressing another moves the light
+       there and the old one goes out (a dim "in use" glow read as an LED that would not turn off); the keys always
+       spring back up - a key drawn held down looked stuck */
     auto selKey = [](Button *b, std::function<bool()> sel) {
-        auto use = b->lit;
-        b->lit = [use, sel] { return sel() ? 1.0f : 0.28f * (use ? use() : 0.0f); };
+        b->lit = [sel] { return sel() ? 1.0f : 0.0f; };
     };
     auto toggle = [&S, &P](int p) {
         return [&S, &P, p] {
