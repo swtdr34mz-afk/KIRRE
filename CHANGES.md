@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.8
 - ARP HOLD: switching HOLD off now also stops the arpeggio when HOLD was pressed while the keys were still down - every time, however often in a row
 
 ## 1.7
