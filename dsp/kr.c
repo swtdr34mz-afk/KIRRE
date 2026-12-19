@@ -214,7 +214,9 @@ void kr_param(kr_t *s, int p, float v)
         for (int i = n; i < KR_MAXVOICE; i++) s->vo[i].on = 0;
         s->nvoice = n;
     }
-    if (p == P_ARP_HOLD && s->v[p] < 0.5f && s->arp_latched) {
+    if (p == P_ARP_HOLD && s->v[p] >= 0.5f && s->arp_n > 0)
+        s->arp_latched = 1;                  /* (HOLD pressed while keys are down: it holds them too) */
+    if (p == P_ARP_HOLD && s->v[p] < 0.5f && (s->arp_latched || s->arp_n > 0)) {
         /* (HOLD off: what it held lets go - with no key down the arpeggio stops, as on the hardware) */
         s->arp_latched = 0;
         if (s->arp_keys_down == 0) {

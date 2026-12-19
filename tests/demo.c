@@ -264,6 +264,29 @@ int main(int argc, char **argv)
         CHECK(!after, "arp hold off: the arpeggio still plays");
         kr_free(u);
     }
+    /* HOLD on and off many times in a row - also HOLD pressed while the keys are still down: off always stops it */
+    {
+        kr_t *u = kr_new(SR);
+        load(u, 0);
+        kr_param(u, P_ARP_ON, 1);
+        for (int c = 0; c < 6; c++) {
+            int late = c & 1;                                   /* (odd rounds: HOLD pressed with the keys down) */
+            if (!late) kr_param(u, P_ARP_HOLD, 1);
+            kr_note_on(u, 60 + c, 0.8f); kr_note_on(u, 64 + c, 0.8f);
+            kr_render(u, l, r, SR / 4);
+            if (late) { kr_param(u, P_ARP_HOLD, 1); kr_render(u, l, r, SR / 8); }
+            kr_note_off(u, 60 + c); kr_note_off(u, 64 + c);
+            kr_render(u, l, r, SR / 2);
+            int held = kr_active(u) > 0;
+            kr_param(u, P_ARP_HOLD, 0);
+            kr_render(u, l, r, SR * 3);
+            int after = 0;
+            for (int k = 0; k < 8; k++) { kr_render(u, l, r, SR / 8); if (kr_arp_step(u) >= 0 && kr_active(u) > 0) after = 1; }
+            CHECK(held, "arp hold round %d: nothing runs on after the keys are up", c);
+            CHECK(!after, "arp hold round %d (%s): HOLD off, the arpeggio still plays", c, late ? "HOLD after the keys" : "HOLD first");
+        }
+        kr_free(u);
+    }
     /* CC 74: the cutoff moves around the knob, the knob stays */
     {
         kr_t *u = kr_new(SR);
