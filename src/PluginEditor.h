@@ -123,7 +123,7 @@ public:
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseUp(const juce::MouseEvent &) override;
-    bool hitTest(int x, int y) override { return std::abs(x - getWidth() / 2) < 32 && y > getHeight() / 2 - 34 && y < getHeight() / 2 + 26; }
+    bool hitTest(int x, int y) override { return std::abs(x - getWidth() / 2) < (int)(KW * 0.5f) + 2 && y > getHeight() / 2 - 34 && y < getHeight() / 2 + 26; }   /* (the key itself: the mod matrix keys stand 60 apart) */
     bool refresh();
     juce::String name;
     bool down = false;
@@ -167,7 +167,9 @@ class Screen : public juce::Component
 public:
     std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw;
     std::function<juce::String()> key;
+    std::function<void()> onClick;           /* (the wavetable screens: the list of all wavetables) */
     void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override { if (onClick) onClick(); }
     bool refresh();
 private:
     juce::String shownKey;
@@ -282,6 +284,11 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
 };
 
+/* all 128 wavetables as a menu (a submenu per family), the current one ticked; picking one sets parameter p */
+void wavetableMenu(Shell &, int p, juce::Component &near);
+/* a wavetable's one cycle on an OLED screen, its name over it (the panel's and the fader page's) */
+void drawWave(juce::Graphics &, juce::Rectangle<float> r, int wave, const juce::String &title);
+
 class Palette : public juce::Component
 {
 public:
@@ -297,6 +304,7 @@ private:
     float w = 0, h = 0;
     juce::Rectangle<float> head;
     std::vector<std::unique_ptr<Control>> ctrls;
+    std::vector<std::unique_ptr<Screen>> screens;   /* (the oscillators' wavetables, as on the panel) */
     struct Band { juce::Rectangle<float> r; juce::String title; };
     std::vector<Band> bands;
     struct Label { juce::Point<float> at; juce::String s; };

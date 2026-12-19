@@ -244,6 +244,10 @@ void Button::paint(juce::Graphics &g)
 }
 bool Button::refresh()
 {
+    if (down && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) {   /* (a release that went elsewhere: never stuck down) */
+        down = false;
+        repaint();
+    }
     float l = lit ? lit() : 0.0f;
     if (std::abs(l - shown) < 0.01f && (latched && latched()) == shownLatch) return false;
     repaint();
