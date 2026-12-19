@@ -796,7 +796,8 @@ void kr_ui::wavetableMenu(Shell &S, int p, juce::Component &near)
         m.addSubMenu(juce::String(kr_family_name(f)), sub, true, nullptr, cur / 16 == f);
     }
     juce::Component::SafePointer<juce::Component> sp(&near);
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&near), [&S, &P, p, sp](int r) {
+    m.setLookAndFeel(&near.getLookAndFeel());   /* (the editor's MenuLook: the menu sits on the desktop, not in the panel) */
+    m.showMenuAsync(menuAt(near), [&S, &P, p, sp](int r) {
         if (r <= 0 || sp == nullptr) return;
         auto *par = P.param(p);
         swtd::gestureBegin(par); P.setValue(p, (float)(r - 1)); swtd::gestureEnd(par);
