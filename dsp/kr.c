@@ -203,6 +203,7 @@ static void sm_run(kr_t *s, int m)
     }
 }
 
+static void arp_note_off(kr_t *s);
 void kr_param(kr_t *s, int p, float v)
 {
     if (p < 0 || p >= KR_NPARAM) return;
@@ -212,6 +213,15 @@ void kr_param(kr_t *s, int p, float v)
         int n = VOICES[ch(s, P_VOICES)];
         for (int i = n; i < KR_MAXVOICE; i++) s->vo[i].on = 0;
         s->nvoice = n;
+    }
+    if (p == P_ARP_HOLD && s->v[p] < 0.5f && s->arp_latched) {
+        /* (HOLD off: what it held lets go - with no key down the arpeggio stops, as on the hardware) */
+        s->arp_latched = 0;
+        if (s->arp_keys_down == 0) {
+            arp_note_off(s);
+            for (int i = 0; i < s->nvoice; i++) if (s->vo[i].gate) voice_release(s, &s->vo[i]);
+            s->arp_n = 0;
+        }
     }
     if (p == P_ARP_ON && s->v[p] < 0.5f) {
         /* (the arpeggiator off: its notes stop) */

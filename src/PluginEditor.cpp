@@ -237,8 +237,9 @@ void DataKnob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDe
 void Button::paint(juce::Graphics &g)
 {
     auto c = getLocalBounds().toFloat().getCentre();
-    float l = lit ? lit() : 0.0f;
-    shown = l; shownLatch = latched && latched();
+    /* (what is drawn: the state refresh() last saw, never a newer one - a paint for a neighbour's corner used to
+       note the LED as off while its middle stayed lit on screen, and it stayed lit) */
+    float l = shown < 0.0f ? (lit ? lit() : 0.0f) : shown;
     kr_art::krKey(g, { c.x - KW * 0.5f, c.y + KEY_DY - KH * 0.5f, KW, KH }, down, seed, kr_theme::KEY_TOP, kr_theme::KEY_BOTTOM, wear, shownLatch);
     kr_art::led(g, { c.x, c.y + LED_DY }, 5.5f, kr_theme::LED, l);
 }
@@ -249,8 +250,10 @@ bool Button::refresh()
         repaint();
     }
     float l = lit ? lit() : 0.0f;
-    if (std::abs(l - shown) < 0.01f && (latched && latched()) == shownLatch) return false;
-    repaint();
+    bool la = latched && latched();
+    if (std::abs(l - shown) < 0.01f && la == shownLatch) return false;
+    shown = l; shownLatch = la;
+    repaint();   /* (the whole key: LED and glow) */
     return true;
 }
 void Button::mouseDown(const juce::MouseEvent &e)
