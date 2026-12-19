@@ -121,7 +121,8 @@ void PSelect::mouseDown(const juce::MouseEvent &e)
     int cur = (int)std::lround(value());
     for (int i = 0; i < d->count; i++) m.addItem(i + 1, krValueText(p, (float)i), true, i == cur);
     juce::Component::SafePointer<PSelect> self(this);
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self](int r) {
+    m.setLookAndFeel(&getLookAndFeel());   /* (the editor's MenuLook: the menu sits on the desktop, not in the panel) */
+    m.showMenuAsync(menuAt(*this), [self](int r) {
         if (r <= 0 || !self) return;
         self->begin(); self->setValue((float)(r - 1)); self->end();
         self->repaint();

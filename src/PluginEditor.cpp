@@ -555,7 +555,8 @@ void Shell::choosePatch(juce::Component *near)
             vm.addItem(900100 + k, k == 0 ? juce::String("OFF") : juce::String(k * 25) + " %", true, std::abs(vcur - (float)(k * 25)) < 12.5f);
         m.addSubMenu("VCM (each voice its own character)", vm);
     }
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near), [self](int r) {
+    m.setLookAndFeel(&near->getLookAndFeel());   /* (the editor's MenuLook: the menu sits on the desktop, not in the panel) */
+    m.showMenuAsync(menuAt(*near), [self](int r) {
         if (self == nullptr || r <= 0) return;
         if (r >= 900100 && r <= 900104) {
             if (auto *vp = self->proc.apvts.getParameter("vcm")) vp->setValueNotifyingHost(vp->convertTo0to1((float)((r - 900100) * 25)));
@@ -632,8 +633,19 @@ void Shell::valueStep(int d, bool fine)
 void Shell::timerCallback() { if (int p = watch.poll(proc); p >= 0 && p < KR_NPARAM) touched(p); if (palette.isVisible()) palette.tick(); else panel.tick(); }
 
 /* ----------------------------------------------------------------------------------- editor --- */
+MenuLook::MenuLook()
+{
+    setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xff15171a));
+    setColour(juce::PopupMenu::textColourId, juce::Colour(0xffe2e6ea));
+    setColour(juce::PopupMenu::headerTextColourId, juce::Colour(0xffe8964a));
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, juce::Colour(0xff8a4a1c));
+    setColour(juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
+}
+juce::Font MenuLook::getPopupMenuFont() { return kr_ui::Fonts::get().text(17.0f); }
+
 KrEditor::KrEditor(KrProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
 {
+    setLookAndFeel(&menuLook);
     tips.setFinder([this](juce::Component &c, juce::Point<int>) -> swtd::Found {
         swtd::Found f;
         if (auto *k = dynamic_cast<kr_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
@@ -677,7 +689,7 @@ void KrEditor::fitLayout()
     resized();
 }
 
-KrEditor::~KrEditor() { KrProcessor::rememberUi(proc.uiScale.load(), proc.uiPalette.load()); }
+KrEditor::~KrEditor() { setLookAndFeel(nullptr); KrProcessor::rememberUi(proc.uiScale.load(), proc.uiPalette.load()); }
 
 void KrEditor::resized()
 {

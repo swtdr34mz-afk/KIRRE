@@ -368,6 +368,16 @@ private:
 
 } // namespace kr_ui
 
+/* the popups (the patch browser, the wavetable list, the fader page's lists): KIRRE's dark look, print as large as
+   the other synths' browsers */
+struct MenuLook : juce::LookAndFeel_V4 {
+    MenuLook();
+    juce::Font getPopupMenuFont() override;
+};
+/* a popup at a control: placed on the screen at the control, but at the desktop's own size - the panel is drawn
+   scaled, and a popup tied to it came out as small as the panel (the patch browser's print far too small) */
+inline juce::PopupMenu::Options menuAt(juce::Component &c) { return juce::PopupMenu::Options().withTargetScreenArea(c.getScreenBounds()); }
+
 class KrEditor : public juce::AudioProcessorEditor
 {
 public:
@@ -380,6 +390,7 @@ public:
 private:
     KrProcessor &proc;
     juce::SharedResourcePointer<kr_ui::UiResources> resources;
+    MenuLook menuLook;
     kr_ui::Shell shell;
     bool ready = false;
     /* tooltips (the control under the mouse: its name and a short line) and Cmd/Ctrl-click a control: type its value */

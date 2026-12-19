@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The patch browser and the other lists are as large and readable as in the other synths again, in KIRRE's dark look (they shrank with the window)
 
 ## 1.4
 - Select keys (SUBS, FILTERS, ENVELOPES, LFO, MOD MATRIX, EFFECTS) all work alike now: the key springs back up, its LED full on = the part the knobs show, a dim glow = in use (an LFO's blinks dimly at its rate)
