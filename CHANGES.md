@@ -7,6 +7,10 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Select keys (SUBS, FILTERS, ENVELOPES, LFO, MOD MATRIX, EFFECTS) all work alike now: the key springs back up, its LED full on = the part the knobs show, a dim glow = in use (an LFO's blinks dimly at its rate)
+- A key can no longer stay drawn down after a release elsewhere; the MOD MATRIX keys no longer reach into their neighbours
+- Click a wavetable screen for a list of all 128 wavetables (panel and fader page)
+- Fader page: each oscillator shows its wavetable as on the panel; the lower dropdowns stay inside their boxes; FADER PAGE under the KIRRE name
 
 ## 1.3
 - All select keys (SUBS, FILTERS, ENVELOPES, LFO, MOD MATRIX) work like EFFECTS now: the LED says that part is in use and goes off when it is not, the key held down shows which one the knobs edit. Before, the selected key stayed lit, which looked stuck.

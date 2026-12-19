@@ -146,7 +146,7 @@ Palette::Palette(Shell &s) : vfd(s), back("panel"), shell(s)
 
 void Palette::layout(float width, float height)
 {
-    ctrls.clear(); bands.clear(); labels.clear(); slots.clear();
+    ctrls.clear(); screens.clear(); bands.clear(); labels.clear(); slots.clear();
     bg = {}; bgScale = 0;
     w = width; h = height;
     /* the head: the name, the LCD (the same as the panel's: click for the patches, the wheel steps), PANEL */
@@ -158,10 +158,11 @@ void Palette::layout(float width, float height)
         back.setBounds((int)(bx - 50), (int)(by - 50), 100, 100);
     }
     struct Col { int kind; int p; juce::String l; juce::StringArray names; int p2 = -1; juce::String l2;
-                 float colW() const { return kind == 0 ? FW : kind == 1 ? (names.size() <= 2 ? 88.0f : LW) : SW; } };
+                 float colW() const { return kind == 0 ? FW : kind == 1 ? (names.size() <= 2 ? 88.0f : LW) : kind == 3 ? 190.0f : SW; } };
     auto F = [](int p, const char *l) { return Col{ 0, p, l, {} }; };
     auto L = [](int p, const char *l, juce::StringArray n) { return Col{ 1, p, l, std::move(n) }; };
     auto Sl = [](int p, const char *l, int p2 = -1, const char *l2 = "") { return Col{ 2, p, l, {}, p2, l2 }; };
+    auto Wv = [](int p) { return Col{ 3, p, "", {} }; };   /* the wavetable's screen (click: all 128) */
     struct Sec { juce::String title; std::vector<Col> cols; float width() const {
         float x = 14.0f; for (auto &c : cols) x += c.colW(); return x; } };
     const juce::StringArray OFFON{ "off", "on" };
@@ -169,9 +170,9 @@ void Palette::layout(float width, float height)
         { "VOICE", { L(P_MODE, "mode", { "wave", "hyper" }), L(P_DUAL, "dual", OFFON), F(P_DUAL_DET, "detune"), F(P_PANORAMA, "width"),
                      L(P_MONO, "mono", OFFON), F(P_GLIDE, "glide"), Sl(P_BEND, "bend", P_VOICES, "voices"), L(P_MPE, "mpe", OFFON),
                      Sl(P_MPE_RANGE, "mpe range") } },
-        { "OSC 1", { Sl(P_O1_TUNE, "tune", P_O1_WAVE, "wavetable"), F(P_O1_PW, "width"), F(P_O1_SAW, "saw"), F(P_O1_WLVL, "wave"),
+        { "OSC 1", { Sl(P_O1_TUNE, "tune", P_O1_WAVE, "wavetable"), Wv(P_O1_WAVE), F(P_O1_PW, "width"), F(P_O1_SAW, "saw"), F(P_O1_WLVL, "wave"),
                      F(P_O1_PULSE, "pulse"), F(P_O1_LFO1, "vibrato"), F(P_O1_LFO2, "pwm") } },
-        { "OSC 2", { Sl(P_O2_TUNE, "tune", P_O2_WAVE, "wavetable"), F(P_O2_DETUNE, "detune"), F(P_O2_PW, "width"), F(P_O2_SAW, "saw"),
+        { "OSC 2", { Sl(P_O2_TUNE, "tune", P_O2_WAVE, "wavetable"), Wv(P_O2_WAVE), F(P_O2_DETUNE, "detune"), F(P_O2_PW, "width"), F(P_O2_SAW, "saw"),
                      F(P_O2_WLVL, "wave"), F(P_O2_PULSE, "pulse"), F(P_O2_LFO1, "vibrato"), F(P_O2_LFO2, "pwm") } },
         { "SUBS", { L(P_S1_SHAPE, "sub 1", { "saw", "square", "pulse", "tri" }), F(P_S1_LEVEL, "level"), L(P_S1_OCT, "oct", { "root", "-1" }),
                     F(P_S1_DETUNE, "detune"), L(P_S2_SHAPE, "sub 2", { "saw", "square", "pulse", "tri" }), F(P_S2_LEVEL, "level"),
@@ -252,6 +253,19 @@ void Palette::layout(float width, float height)
                     l->setBounds((int)(cx + 1), (int)(cy + 28), (int)(cw - 8), (int)(PLeds::ROW * (float)c.names.size()) + 4);
                     labels.push_back({ { cx + cw * 0.5f, cy + 14.0f }, c.l });
                     addAndMakeVisible(*l); ctrls.push_back(std::move(l));
+                } else if (c.kind == 3) {
+                    auto sc = std::make_unique<Screen>();
+                    auto &P = shell.proc;
+                    sc->draw = [&P, p](juce::Graphics &g, juce::Rectangle<float> r) {
+                        int wv = juce::jlimit(0, KR_NWAVE - 1, (int)std::lround(P.value(p)));
+                        drawWave(g, r, wv, juce::String(kr_wave_name(wv)).toUpperCase());
+                    };
+                    sc->key = [&P, p] { return juce::String((int)std::lround(P.value(p))); };
+                    auto *raw = sc.get();
+                    sc->onClick = [this, p, raw] { wavetableMenu(shell, p, *raw); };
+                    sc->setMouseCursor(juce::MouseCursor::PointingHandCursor);
+                    sc->setBounds((int)std::lround(cx + 8), (int)(cy + 26), (int)std::lround(cw - 16), (int)juce::jmin(136.0f, fh * 0.6f));
+                    addAndMakeVisible(*sc); screens.push_back(std::move(sc));
                 } else {
                     auto s1 = std::make_unique<PSelect>(shell, [p] { return p; }, c.l);
                     s1->setBounds((int)(cx + 6), (int)(cy + 26), (int)(cw - 14), 44);
@@ -260,8 +274,10 @@ void Palette::layout(float width, float height)
                     if (c.p2 >= 0) {
                         int p2 = c.p2;
                         auto s2 = std::make_unique<PSelect>(shell, [p2] { return p2; }, c.l2);
-                        s2->setBounds((int)(cx + 6), (int)(cy + 118), (int)(cw - 14), 44);
-                        labels.push_back({ { cx + cw * 0.5f, cy + 106.0f }, c.l2 });
+                        /* (inside its box: never over the line under it, however low the row) */
+                        const float y2 = juce::jmin(118.0f, y + rowH - cy - 44.0f - 14.0f);
+                        s2->setBounds((int)(cx + 6), (int)(cy + y2), (int)(cw - 14), 44);
+                        labels.push_back({ { cx + cw * 0.5f, cy + y2 - 12.0f }, c.l2 });
                         addAndMakeVisible(*s2); ctrls.push_back(std::move(s2));
                     }
                 }
@@ -333,7 +349,7 @@ void Palette::paint(juce::Graphics &g)
             auto pf = Fonts::get().print(19.0f);
             b.setFont(pf);
             b.setColour(C_INK.withAlpha(0.85f));
-            b.drawSingleLineText("fader page", (int)(r.getX() + 300), (int)(r.getCentreY() + 10));
+            b.drawSingleLineText("FADER PAGE", (int)(r.getX() + 17), (int)(r.getCentreY() + 42));   /* (under the name) */
             auto vb = vfd.getBounds().toFloat();
             kr_art::recess(b, vb.expanded(13.0f, 12.0f), 6.0f, 5.0f);
             b.setColour(Colour(0xff06080b)); b.fillRoundedRectangle(vb.expanded(9.0f, 8.0f), 4.0f);
@@ -383,4 +399,5 @@ void Palette::tick()
     vfd.refresh();
     back.refresh();
     for (auto &c : ctrls) if (c->changed()) c->repaint();
+    for (auto &sc : screens) sc->refresh();
 }

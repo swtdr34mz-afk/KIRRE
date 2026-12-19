@@ -185,7 +185,7 @@ juce::Rectangle<float> PanelView::sectionArea(const juce::String &name) const
 }
 
 /* the screens: a wave, an LFO's shape */
-static void drawWave(juce::Graphics &g, juce::Rectangle<float> r, int wave, const juce::String &title)
+void kr_ui::drawWave(juce::Graphics &g, juce::Rectangle<float> r, int wave, const juce::String &title)
 {
     float pts[160];
     kr_wave_shape(wave, pts, 160);
@@ -209,8 +209,12 @@ void PanelView::build()
     auto &S = shell;
     auto &P = S.proc;
     auto onoff = [&P](int p) { return [&P, p] { return P.value(p) > 0.5f ? 1.0f : 0.0f; }; };
-    /* select keys: the LED says the part is in use, the key held down says the knobs show it */
-    auto selKey = [](Button *b, std::function<bool()> sel) { b->latched = std::move(sel); };
+    /* select keys, all alike: the LED full on says the knobs show this part, a dim glow says it is in use (an LFO's
+       blinks dimly at its rate); the keys always spring back up - a key drawn held down looked stuck */
+    auto selKey = [](Button *b, std::function<bool()> sel) {
+        auto use = b->lit;
+        b->lit = [use, sel] { return sel() ? 1.0f : 0.28f * (use ? use() : 0.0f); };
+    };
     auto toggle = [&S, &P](int p) {
         return [&S, &P, p] {
             auto *par = P.param(p);
@@ -287,10 +291,12 @@ void PanelView::build()
             if (two) { knob(fixed(P_O2_DETUNE), "detune", cx, y + 138, KD, true); cx += 112; }
             knob(fixed(wave), "wavetable", cx, y + 138, KD); cx += 112;
             knob(fixed(pw), "width", cx, y + 138, KD); cx += 70;
-            screen({ cx, y + 66, x + w - 26 - cx, 132 }, [&P, wave](juce::Graphics &g, juce::Rectangle<float> r) {
+            auto *wsc = screen({ cx, y + 66, x + w - 26 - cx, 132 }, [&P, wave](juce::Graphics &g, juce::Rectangle<float> r) {
                 int wv = juce::jlimit(0, KR_NWAVE - 1, (int)std::lround(P.value(wave)));
                 drawWave(g, r, wv, juce::String(kr_wave_name(wv)).toUpperCase());
             }, [&P, wave] { return juce::String((int)std::lround(P.value(wave))); });
+            wsc->onClick = [&S, wave, wsc] { wavetableMenu(S, wave, *wsc); };   /* (click the screen: pick from all 128) */
+            wsc->setMouseCursor(juce::MouseCursor::PointingHandCursor);
             const int lv[3] = { two ? P_O2_SAW : P_O1_SAW, two ? P_O2_WLVL : P_O1_WLVL, two ? P_O2_PULSE : P_O1_PULSE };
             const char *ln[3] = { "saw", "wave", "pulse" };
             group("MIX", x + 30, x + 326, y + 220);
@@ -443,10 +449,10 @@ void PanelView::build()
         section({ x, y, X1 - x, H4 }, "EFFECTS");
         const char *fxn[8] = { "eq lo", "eq hi", "formant", "dist", "phaser", "chorus", "delay", "reverb" };
         for (int k = 0; k < 8; k++)
-        {   /* the LED: that effect is on; the key held down: it is the one the knobs show */
+        {   /* as the other select keys: LED full on, the one the knobs show; a dim glow, that effect is on */
             auto *b = button(juce::String("fx ") + fxn[k], x + 52 + 88.0f * (float)(k % 4), y + (k < 4 ? 108.0f : 204.0f), fxn[k], [&S, k] { S.fxSel = k; S.touched(S.fxP(0)); },
                              [&S, k] { return S.fxInUse(k) ? 1.0f : 0.0f; }, 19.0f);
-            b->latched = [&S, k] { return S.fxSel == k; };
+            selKey(b, [&S, k] { return S.fxSel == k; });
         }
         for (int k = 0; k < 5; k++)
             knob([&S, k] { return S.fxP(k); }, "fx " + juce::String(k + 1), x + 404 + 96.0f * (float)k, y + 160, KS, false, 0,
@@ -776,4 +782,24 @@ void PanelView::tick()
     for (auto *c : controls) if (auto *k = dynamic_cast<Knob *>(c)) if (k->labelChanged()) k->repaint();
     vfd.refresh();
     if (xmas && !lightsStill && ++twinkle % 3 == 0) repaint(0, 0, (int)W, 72);
+}
+
+void kr_ui::wavetableMenu(Shell &S, int p, juce::Component &near)
+{
+    auto &P = S.proc;
+    const int cur = (int)std::lround(P.value(p));
+    juce::PopupMenu m;
+    for (int f = 0; f < KR_NFAMILY; f++) {
+        juce::PopupMenu sub;
+        for (int i = f * 16; i < f * 16 + 16 && i < KR_NWAVE; i++)
+            sub.addItem(i + 1, juce::String(kr_wave_name(i)), true, i == cur);
+        m.addSubMenu(juce::String(kr_family_name(f)), sub, true, nullptr, cur / 16 == f);
+    }
+    juce::Component::SafePointer<juce::Component> sp(&near);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&near), [&S, &P, p, sp](int r) {
+        if (r <= 0 || sp == nullptr) return;
+        auto *par = P.param(p);
+        swtd::gestureBegin(par); P.setValue(p, (float)(r - 1)); swtd::gestureEnd(par);
+        S.touched(p);
+    });
 }
