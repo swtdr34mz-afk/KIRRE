@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Select keys: switching quickly between EFFECTS or MOD MATRIX keys no longer leaves several LEDs lit - always exactly one
+- ARP HOLD: switching HOLD off stops what it held (with no key down the arpeggio ends), as on the hardware
 
 ## 1.6
 - Select keys (SUBS, FILTERS, ENVELOPES, LFO, MOD MATRIX, EFFECTS): one LED lit per group - pressing another moves the light, the old one goes out (no more dim glow that looked like an LED stuck on)
