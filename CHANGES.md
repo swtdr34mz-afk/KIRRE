@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.4
 - Select keys (SUBS, FILTERS, ENVELOPES, LFO, MOD MATRIX, EFFECTS) all work alike now: the key springs back up, its LED full on = the part the knobs show, a dim glow = in use (an LFO's blinks dimly at its rate)
 - A key can no longer stay drawn down after a release elsewhere; the MOD MATRIX keys no longer reach into their neighbours
 - Click a wavetable screen for a list of all 128 wavetables (panel and fader page)
