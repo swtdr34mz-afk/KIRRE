@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.7
 - Select keys: switching quickly between EFFECTS or MOD MATRIX keys no longer leaves several LEDs lit - always exactly one
 - ARP HOLD: switching HOLD off stops what it held (with no key down the arpeggio ends), as on the hardware
 
