@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Select keys (SUBS, FILTERS, ENVELOPES, LFO, MOD MATRIX, EFFECTS): one LED lit per group - pressing another moves the light, the old one goes out (no more dim glow that looked like an LED stuck on)
+- A key's LED glow is no longer cut off when the keys next to it are pressed quickly
 
 ## 1.5
 - The patch browser and the other lists are as large and readable as in the other synths again, in KIRRE's dark look (they shrank with the window)
