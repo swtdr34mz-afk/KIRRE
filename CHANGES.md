@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.5
 - The patch browser and the other lists are as large and readable as in the other synths again, in KIRRE's dark look (they shrank with the window)
 
 ## 1.4
