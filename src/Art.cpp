@@ -77,7 +77,7 @@ Image paint(int w, int h, float scale, Colour base, juce::uint32 seed, Light L,
     const int fullW = w, fullH = h;
     if (!part.isEmpty()) { w = (int)std::ceil(part.getWidth()); h = (int)std::ceil(part.getHeight()); }
     const int W = (int)std::lround((float)w * scale), H = (int)std::lround((float)h * scale);
-    Image img(Image::RGB, W, H, false);
+    Image img(Image::RGB, W, H, false, juce::SoftwareImageType());
     const float br = base.getFloatRed() * 255, bg = base.getFloatGreen() * 255, bb = base.getFloatBlue() * 255;
     const V3 lampP = { L.lx, L.ly, L.lz }, eyeP = { L.vx, L.vy, L.vz };
     const float lampD0 = std::sqrt(L.lz * L.lz);
@@ -289,8 +289,8 @@ void led(juce::Graphics &g, juce::Point<float> c, float r, Colour col, float on)
 {
     on = juce::jlimit(0.0f, 1.0f, on);
     if (on > 0.02f) {
-        juce::ColourGradient glow(col.withAlpha(0.55f * on), c.x, c.y, col.withAlpha(0.0f), c.x + r * 4.5f, c.y, true);
-        g.setGradientFill(glow); g.fillEllipse(c.x - r * 4.5f, c.y - r * 4.5f, r * 9, r * 9);
+        juce::ColourGradient glow(col.withAlpha(0.5f * on), c.x, c.y, col.withAlpha(0.0f), c.x + r * 2.9f, c.y, true);
+        g.setGradientFill(glow); g.fillEllipse(c.x - r * 2.9f, c.y - r * 2.9f, r * 5.8f, r * 5.8f);
     }
     g.setColour(Colour(0xc0000000)); g.fillEllipse(c.x - r - 0.8f, c.y - r - 0.6f, r * 2 + 1.6f, r * 2 + 1.6f);
     Colour off = col.withMultipliedBrightness(0.28f).withMultipliedSaturation(0.7f);
@@ -399,7 +399,7 @@ Image knob(float d, juce::uint32 seed, float scale)
     if (it != cache().end()) return it->second;
     Rng rn(seed);
     float size = d + 30.0f;
-    Image img(Image::ARGB, (int)(size * scale), (int)(size * scale), true);
+    Image img(Image::ARGB, (int)(size * scale), (int)(size * scale), true, juce::SoftwareImageType());
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(scale));
     float c = size * 0.5f, R = d * 0.5f;
@@ -453,7 +453,7 @@ Image krKnob(float d, juce::uint32 seed, float scale, bool black, float wear)
     Rng rn(seed);
     const float size = d + 30.0f;
     const int IW = (int)std::ceil(size * scale);
-    Image img(Image::ARGB, IW, IW, true);
+    Image img(Image::ARGB, IW, IW, true, juce::SoftwareImageType());
     const float c = size * 0.5f, R = d * 0.5f, side = d * 0.19f, ch = juce::jmax(2.2f, d * 0.075f);
     /* the shadow on the panel first (soft, long, away from the lamp: down and to the right) */
     {
@@ -992,7 +992,7 @@ Image cap(juce::uint32 seed, float scale, float px0, float py0)
     if (auto it = cc.find(key); it != cc.end()) return it->second;
     Rng rn(seed);
     const int IW = (int)std::ceil(CAP_W * scale), IH = (int)std::ceil(CAP_H * scale);
-    Image img(Image::ARGB, IW, IH, true);
+    Image img(Image::ARGB, IW, IH, true, juce::SoftwareImageType());
     /* the shadow on the panel: soft, away from the lamp */
     {
         juce::Graphics g(img);

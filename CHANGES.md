@@ -7,6 +7,13 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- [major] A new face, rendered in 3D from the ground up: dark grey lacquer, silver caps with their own shadows, black keys that light up from inside, the knobs in clean rows on one grid
+- Two names, one knob, as on the original: click the blue name under a knob and it sets that (LFO1 > Pitch, LFO2 > Width, Filter Balance, Noise HP and eleven more); click the white name to go back
+- The filters' envelope has its own five knobs, both subs have theirs, and the filter types and sub waves each have their own key: far less switching back and forth
+- A wide display in the middle: the patch, both waves and the curve of the selected filter; move a knob and it shows its name and value. Click a wave for all 128, or the name for the patch list
+- The envelope is drawn as you set it, all six matrix slots are on one screen (click one to edit it), and the effects are a table: click a row and the five knobs above it are that effect's
+- A "?" button: the manual, tooltips on and off
+- The fader page wears the new colours
 
 ## 2.1
 - Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->

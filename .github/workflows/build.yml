@@ -103,6 +103,21 @@ jobs:
           name: KIRRE-panel
           path: shots/*.png
 
+  # the plugin standard's checks on the real plugin (common/tools/standard_test.cpp)
+  standard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS xvfb
+      - name: check
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSWTD_STANDARD=ON -DKR_FORMATS=Standalone
+          cmake --build build --target StandardTest
+          HOME=$(mktemp -d) xvfb-run -a build/StandardTest
+
   build:
     needs: plan
     strategy:

@@ -3,14 +3,12 @@
 /* The panel as a picture (for the README, the website, checking the look without a DAW):
  *   kr_render out.png [patch] [scale] [page: panel, faders] [zoom: a section's name]                                   */
 #include "../../src/PluginEditor.h"
-#include "../../src/Theme.h"
 #include <cstdlib>
 #include <iostream>
 
 int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
-    if (auto *sk = std::getenv("KIRRE_SKIN")) kr_theme::apply(juce::String(sk).getIntValue());
     juce::String out = argc > 1 ? argv[1] : "panel.png";
     int preset = argc > 2 ? juce::String(argv[2]).getIntValue() : 1;
     float scale = argc > 3 ? juce::String(argv[3]).getFloatValue() : 1.0f;
@@ -24,14 +22,13 @@ int main(int argc, char **argv)
         KrEditor ed(proc);
         auto &shell = ed.getShell();
         shell.setTransform({});
-        shell.panel.renderFaceNow(juce::jlimit(1.0f, 2.5f, std::ceil(scale * 2.0f) / 2.0f));
         if (zoom.isNotEmpty()) {
             auto secs = shell.panel.zoomSections();
             auto area = shell.panel.sectionArea(zoom);
             for (int i = 0; i < (int)secs.size(); i++)
                 if (secs[(size_t)i].area == area) shell.zoom.zoomTo(i);   /* (not on screen: at once) */
         }
-        shell.panel.lightsStill = true;
+        if (std::getenv("KIRRE_SECOND")) for (auto *n : shell.panel.names) n->set(true);   /* (every second name taken) */
         shell.panel.tick();
         shell.palette.tick();
         auto img = shell.createComponentSnapshot(shell.getLocalBounds(), true, scale);

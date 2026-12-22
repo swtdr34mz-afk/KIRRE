@@ -67,10 +67,10 @@ juce_add_plugin(Kirre
     BLUETOOTH_PERMISSION_ENABLED TRUE
     BLUETOOTH_PERMISSION_TEXT "KIRRE uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
-set(KR_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png)
+set(KR_DATA fonts/BarlowCondensed-SemiBold.ttf fonts/ShareTechMono-Regular.ttf res/panel-off.jpg res/panel-on.jpg)
 juce_add_binary_data(KRData SOURCES ${KR_DATA})
 
-set(KR_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Palette.cpp src/Art.cpp
+set(KR_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Plates.cpp src/Palette.cpp src/Art.cpp
     dsp/kr.c dsp/params.c dsp/presets.c dsp/fx.c dsp/waves.c)
 target_sources(Kirre PRIVATE ${KR_SOURCES})
 target_include_directories(Kirre PRIVATE dsp src)
@@ -96,3 +96,6 @@ clap_juce_extensions_plugin(TARGET Kirre
     CLAP_ID "com.swtdr34mz.kirre"
     CLAP_FEATURES instrument synthesizer stereo)
 
+
+# the plugin standard's checks (-DSWTD_STANDARD=ON): start values, window size, click areas, gestures, the host's menus
+include(common/tools/standard.cmake)

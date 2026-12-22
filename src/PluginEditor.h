@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (KIRRE) */
-/* KIRRE's face: a desktop synthesizer's top (2400 x 1370 units, scaled to the window) - the sections as charcoal
- * fields printed into the petrol lacquer, in the colours of src/Theme.h. Four rows: the name, VOICE, the PATCH section
- * (the OLED, VALUE, the patch keys), MASTER; OSC 1, OSC 2 (each with a little screen showing its wave), SUBS,
- * HYPERSAW, COMMON; FILTERS, ENVELOPES (on faders), LFO, AMP; MOD MATRIX, ARPEGGIATOR, EFFECTS.
- * As on the Kyra, a few sections share their knobs: select keys pick which SUB, FILTER, ENVELOPE, LFO, matrix slot or
- * effect they set (its LED lit; one that is in use glows dimly). Everything is straight to hand on the fader page.
+/* KIRRE's face: a desktop synthesizer's top (2200 x 1384 units, scaled to the window), rendered in 3D (tools/panel; the
+ * pictures in res/, drawn by Plates.h) - what moves is drawn over it: the knobs' pointers, the lit keys, the LEDs, the
+ * screens. Everything stands on one grid, mirrored about the middle (PanelLayout.h, written by tools/panel/panel.py).
+ * As on the Kyra, some knobs have a second name in blue: a click on it, and the knob sets that. The FILTERS' 1 and 2, the
+ * envelopes' Amp and Aux, the LFOs' 1 to 3, the matrix's slots and the effects' rows pick what their knobs set.
  *
- * FADERS swaps the panel for the fader page (as on JD-NEIN, SCHULTZ, SUPERLOVA): every parameter on a fader, an LED
+ * Faders swaps the panel for the fader page (as on JD-NEIN, SCHULTZ, SUPERLOVA): every parameter on a fader, an LED
  * list or a small window, at the same size. A section's name: click it (a magnifier shows under the mouse), it comes
  * up as large as the window allows, sharp and playable; the X, ESC, a click beside it or on its name again: back.
  *
@@ -20,8 +19,9 @@
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
 #include "Art.h"
-#include <thread>
-#include <atomic>
+#include "PanelLayout.h"
+#include <memory>
+#include <vector>
 #include <functional>
 
 juce::String krValueText(int i, float v);
@@ -37,8 +37,9 @@ struct Fonts {
     juce::Font text(float h) const;        /* the popups */
 };
 
-void releasePanelImages();
 struct UiResources { UiResources() = default; ~UiResources(); };
+/* the panel's big pictures: only while a window is open (the rest stays as long as the plugin) */
+struct PlateHold { PlateHold() = default; ~PlateHold(); };
 
 class Shell;
 
@@ -66,52 +67,128 @@ protected:
     int drawnIndex = -2;
 };
 
-/* a knob (a choice: it clicks from one to the next) */
+/* a part of the panel's picture as a component keeps it: cut again when the size changes, on the panel's own pixel grid */
+struct Cut
+{
+    void draw(juce::Graphics &, juce::Component &c, juce::Rectangle<float> onPanel, bool lit, float feather, float opacity, bool keep);
+    juce::Image im;
+private:
+    float made = 0;
+    bool wasLit = false;
+    juce::Rectangle<float> at;
+};
+
+/* a knob: its body is in the panel's picture, here only its pointer turns. Some have a second name in blue: with that one
+   taken (a click on it), the knob sets the second parameter (a choice: it clicks from one to the next) */
 class Knob : public Control
 {
 public:
-    Knob(Shell &s, std::function<int()> t, juce::String label, float d);
+    Knob(Shell &s, std::function<int()> t, juce::String label, float r, bool blk);
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseDrag(const juce::MouseEvent &) override;
     void mouseUp(const juce::MouseEvent &) override;
     void mouseDoubleClick(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
-    bool hitTest(int x, int y) override { return knobCentre().getDistanceFrom({ (float)x, (float)y }) < diameter * 0.5f + 8.0f; }
-    juce::Point<float> knobCentre() const { return { (float)getWidth() * 0.5f, (float)getHeight() - (diameter + 30.0f) * 0.5f }; }
-    float diameter;
-    bool black = false;                      /* (VALUE, VOLUME, CUTOFF: black) */
-    float wear = 0.3f;                       /* ten years of use: 1 the busiest knob, 0 never touched */
-    void reseed(juce::uint32 s) { seed = s; }
-    std::function<juce::String()> dynLabel;  /* (a shared knob: its name printed as it changes, above it) */
-    static constexpr float LABEL_H = 34.0f;
+    bool hitTest(int x, int y) override { return juce::Point<float>((float)getWidth() * 0.5f, (float)getHeight() * 0.5f - 3.0f).getDistanceFrom({ (float)x, (float)y }) < radius + 7.0f; }
+    static constexpr float MARGIN = 16.0f;
+    float radius;
+    bool black;
+    juce::Point<float> at;                   /* (its middle on the panel) */
 private:
     float startV = 0;
-    juce::uint32 seed;
-    juce::String shownLabel;
+};
+
+/* a two-way knob's names under it: a click on one takes it */
+class Names : public juce::Component
+{
 public:
-    bool labelChanged();
+    Names(class PanelView &p) : panel(p) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void set(bool second);
+    bool second = false;
+    Knob *knob = nullptr;
+    juce::String name[2];                    /* (for the tooltips) */
+    int param[2] = { -1, -1 };
+    int under(float y) const { return y > (float)getHeight() * 0.5f ? 1 : 0; }
+private:
+    class PanelView &panel;
+    Cut cut;
 };
 
 /* the VALUE dial: endless, it steps */
 class DataKnob : public juce::Component
 {
 public:
-    DataKnob(Shell &s, float d) : shell(s), diameter(d) {}
+    DataKnob(Shell &s, float r) : shell(s), radius(r) {}
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseDrag(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
-    bool hitTest(int x, int y) override { return getLocalBounds().getCentre().getDistanceFrom({ x, y }) < (int)(diameter * 0.5f) + 8; }
+    bool hitTest(int x, int y) override { return getLocalBounds().getCentre().getDistanceFrom({ x, y }) < (int)radius + 5; }
     float angle = 0.4f;
-    float wear = 1.0f;
 private:
     Shell &shell;
-    float diameter, acc = 0, lastY = 0;
+    float radius, acc = 0, lastY = 0;
     void step(int d, bool fine);
 };
 
-/* a rubber key with its red LED above it */
+/* a key of the panel: dark in the picture; lit, the lit state's key laid over it and its light on the panel round it */
+class Key : public juce::Component
+{
+public:
+    Key(class PanelView &p, juce::String n, juce::Rectangle<float> on) : name(std::move(n)), key(on), panel(p) {}
+    std::function<void()> onPress;
+    std::function<float()> lit;              /* 0..1 */
+    std::function<int()> param;              /* for the host's menu on a right-click (none: no menu) */
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    bool hitTest(int x, int y) override { return key.expanded(1.5f).contains((float)(x + getX()), (float)(y + getY())); }
+    bool refresh();
+    juce::String name;
+    juce::Rectangle<float> key;              /* (on the panel) */
+    static constexpr float MARGIN = 20.0f;
+private:
+    class PanelView &panel;
+    bool down = false;
+    float shown = 0;
+    Cut cut, pressed;
+};
+
+/* a row of LEDs, their names beside them: a choice */
+class LedRow : public Control
+{
+public:
+    LedRow(class PanelView &p, Shell &s, std::function<int()> t, juce::String l, std::vector<juce::Rectangle<float>> each);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    bool hitTest(int x, int y) override { return which((float)x, (float)y) >= 0; }
+    std::vector<juce::Rectangle<float>> parts;   /* an LED's middle (x, centre y) and its name's reach (width), on the panel */
+private:
+    int which(float x, float y) const;
+    class PanelView &panel;
+    std::vector<Cut> cuts;
+};
+
+/* the effects' table: a row for each, its knobs' names in the columns under the knobs; a click takes the row */
+class FxTable : public juce::Component
+{
+public:
+    FxTable(class PanelView &p, Shell &s) : panel(p), shell(s) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    bool refresh();
+private:
+    class PanelView &panel;
+    Shell &shell;
+    int shown = -1, shownUse = -1;
+    Cut cuts[8];
+};
+
+/* the fader page's key: rubber, an LED above it */
 class Button : public juce::Component
 {
 public:
@@ -134,19 +211,7 @@ public:
     static constexpr float KW = 54.0f, KH = 30.0f, LED_DY = -27.0f, KEY_DY = 6.0f;
 };
 
-/* a column of LEDs with their names printed beside them: a choice (click a name; the key above steps) */
-class LedList : public Control
-{
-public:
-    LedList(Shell &s, std::function<int()> t, juce::StringArray n, float row) : Control(s, std::move(t), {}), names(std::move(n)), rowH(row) {}
-    void paint(juce::Graphics &) override;
-    void mouseDown(const juce::MouseEvent &) override;
-    juce::StringArray names;
-    float rowH;
-    static constexpr float PAD = 14.0f;      /* (room round the rows for the LEDs' glow) */
-};
-
-/* the display: two lines of twenty characters, a VFD */
+/* the fader page's display: two lines of twenty characters */
 class Vfd : public juce::Component
 {
 public:
@@ -161,15 +226,28 @@ private:
     juce::String lines[2], shownLines[2];
 };
 
-/* a little OLED: what draw paints, behind dark glass; key(): when it changes, it is drawn again */
+/* a screen: what draw paints; key(): when it changes, it is drawn again. On the panel its glass is in the picture */
 class Screen : public juce::Component
 {
 public:
     std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw;
     std::function<juce::String()> key;
     std::function<void()> onClick;           /* (the wavetable screens: the list of all wavetables) */
+    std::function<void(juce::Point<float>)> onClickAt;   /* (or where it was clicked, 0..1 across and down) */
+    std::function<void(int)> onWheel;
+    bool glass = true;
     void paint(juce::Graphics &) override;
-    void mouseDown(const juce::MouseEvent &) override { if (onClick) onClick(); }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        if (e.mods.isPopupMenu()) return;
+        if (onClick) onClick();
+        if (onClickAt) onClickAt({ e.position.x / (float)getWidth(), e.position.y / (float)getHeight() });
+    }
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
+    {
+        if (!onWheel || w.deltaY == 0.0f) return;
+        if (int d = swtd::wheelSteps(this, w)) onWheel(d);
+    }
     bool refresh();
 private:
     juce::String shownKey;
@@ -179,72 +257,35 @@ class PanelView : public juce::Component
 {
 public:
     explicit PanelView(Shell &s);
-    ~PanelView() override;
     void paint(juce::Graphics &) override;
-    void paintOverChildren(juce::Graphics &) override;
-    std::vector<kr_art::Zone> zones() const;
-    void renderFaceNow(float scale);
     float width() const { return W; }
-    juce::Point<float> plaquePos() const { return plaque; }   /* (the Ko-fi button sits beside it) */
     float height() const { return H; }
     std::vector<szoom::Section> zoomSections() const;
     juce::Rectangle<float> sectionArea(const juce::String &name) const;
     void tick();
-    /* the panel's print and parts as rectangles, for the overlap check (tools/render/ui_test) */
-    struct Box { juce::Rectangle<float> r; juce::String what; int kind; };     /* kind 0: print, 1: a part, 2: a frame */
-    std::vector<Box> boxes() const;
-    Vfd vfd;
+    void flip(const juce::String &knob, bool second);        /* (a two-way knob's name) */
     std::vector<Control *> controls;
-    std::vector<Button *> buttons;
+    std::vector<Key *> keys;
+    std::vector<Names *> names;
+    std::vector<Screen *> screens;
+    Screen *oled = nullptr;
+    FxTable *fx = nullptr;
     szoom::Sharp sharp;
-    static constexpr float W = 2540.0f, H = 1420.0f;
+    static constexpr float W = kr_layout::W, H = kr_layout::H;
 private:
     Shell &shell;
     std::vector<std::unique_ptr<juce::Component>> owned;
-    struct Text { juce::Point<float> at; juce::String s; float size; int just; juce::Colour c; bool bold; float kern; };
-    std::vector<Text> texts;
-    struct Frame { juce::Rectangle<float> r; int kind; };    /* 0: a section's box, 2: the display's window */
-    std::vector<Frame> frames;
-    struct Dots { juce::Point<float> c; float r; int steps; bool centre; };
-    std::vector<Dots> dots;
-    struct Line { juce::Line<float> l; float w; juce::Colour c; };
-    std::vector<Line> lines;
-    struct Section { juce::Rectangle<float> r, title; juce::String name; };
-    std::vector<Section> sections;
-    juce::Point<float> plaque;
-    juce::Image face, tag;
-    float faceScale = 0;
-    std::thread upgrader;
-    std::atomic<bool> abortUpgrade{ false };
-    std::atomic<juce::Image *> upgraded{ nullptr };
-    float upgradedScale = 0;
-    void takeUpgrade();
-    bool upgrading = false;
-    void place(juce::Component *c, juce::Rectangle<int> r) { c->setBounds(r); }
-    Knob *knob(std::function<int()> t, const juce::String &label, float x, float y, float d, bool centreDot = false, int steps = 0,
-               std::function<juce::String()> dyn = {});
-    Screen *screen(juce::Rectangle<float> r, std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw, std::function<juce::String()> key);
-    std::vector<Screen *> screens;
-    struct WearAt { juce::Point<float> c; float w, r; };
-    std::vector<WearAt> wearAt;
-public:
-    bool lightsStill = false;            /* (the pictures for the README: the lights as they are, not twinkling) */
-private:
-    int twinkle = 0;
-    Button *button(const juce::String &name, float x, float y, const juce::String &label, std::function<void()> press,
-                   std::function<float()> lit, float labelSize = 23.0f);
-    LedList *leds(std::function<int()> p, juce::StringArray names, float x, float y, float w, float row);
-    class PFader *fader(int p, const juce::String &label, float x, float y, float h);
-    class PFader *fader(std::function<int()> t, const juce::String &label, float x, float y, float h);
-    void group(const juce::String &name, float x0, float x1, float y);
-    std::vector<juce::Rectangle<float>> slots;
-    void text(float x, float y, juce::String s, float size, juce::Colour c, int just = 1, bool bold = false, float kern = 0.02f)
-    { texts.push_back({ { x, y }, std::move(s), size, just, c, bold, kern }); }
-    void section(juce::Rectangle<float> r, const juce::String &name);
+    juce::Image face;
+    float faceDensity = 0, wanted = 0;
+    juce::uint32 wantedAt = 0;
+    template <class T> T *own(T *c) { owned.emplace_back(c); addAndMakeVisible(c); return c; }
+    void place(juce::Component *c, juce::Rectangle<float> r) { c->setBounds(r.getSmallestIntegerContainer()); }
+    /* a part by its name in the layout: a knob (and its second parameter, if it has two names), a key, a screen */
+    Knob *knob(const juce::String &id, std::function<int()> t, const juce::String &tip, int second = -1, const juce::String &tip2 = {});
+    Key *key(const juce::String &id, std::function<void()> press, std::function<float()> lit = {}, int param = -1);
+    Screen *screen(const juce::String &id, std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw, std::function<juce::String()> key);
     void build();
-    void composeFace(float s);
-    void startUpgrade(float s);
-    void paintFace(juce::Graphics &, const juce::Image &coat, juce::Rectangle<float> coatArea);
+    void buildScreens();
 };
 
 /* ---------------------------------------------------------------- the fader page (as on JD-NEIN and SCHULTZ) --- */
@@ -272,7 +313,7 @@ public:
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     juce::StringArray names;
-    static constexpr float ROW = 21.0f;
+    static constexpr float ROW = 21.0f, PAD = 4.0f;   /* (PAD: room for the first and last LED's glow) */
 };
 
 class PSelect : public Control
@@ -293,6 +334,7 @@ class Palette : public juce::Component
 {
 public:
     explicit Palette(Shell &s);
+    static constexpr float W = 2540.0f;      /* (its own units: shown as wide as the panel) */
     void layout(float width, float height);
     void paint(juce::Graphics &) override;
     void paintOverChildren(juce::Graphics &) override;
@@ -327,10 +369,9 @@ public:
     void setPalette(bool open);
     std::function<void()> onLayout;
 
-    /* what the shared knobs set (the select keys): SUB 1 / 2, FILTER 1 / 2, EG 1 / 2 / 3, LFO 1 / 2 / 3, the matrix
+    /* what the shared knobs set (the select keys): FILTER 1 / 2, the amp / aux EG, LFO 1 / 2 / 3, the matrix
        slot, the effect */
-    int subSel = 0, fSel = 0, egSel = 0, lfoSel = 0, slotSel = 0, fxSel = 7;
-    int subP(int k) const;                   /* k: 0 shape, 1 level, 2 octave, 3 detune */
+    int fSel = 0, egSel = 0, lfoSel = 0, slotSel = 0, fxSel = 7;
     int filterP(int k) const;                /* 0 type, 1 cutoff, 2 resonance, 3 EG 2, 4 key */
     int egP(int k) const;                    /* 0 A, 1 D, 2 S, 3 R, 4 slope */
     int lfoP(int k) const;                   /* 0 shape, 1 rate, 2 clock, 3 mode, 4 delay (-1: none) */
@@ -349,6 +390,7 @@ public:
     swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     juce::String context(int index) const;
     void showHostMenu(int param);
+    void placeHelp();
     void choosePatch(juce::Component *near);
     void stepPatch(int d);
     void startWrite();
@@ -359,11 +401,12 @@ public:
 
     Palette palette;
     PanelView panel;
-    swtd::KofiButton kofi;   /* left of the maker's plaque, on its height */
+    swtd::HelpButton help { "kirre" };   /* "?", the Ko-fi button beside it: the pair in the middle of the lip */
     szoom::Driver zoom;
     std::unique_ptr<juce::TextEditor> nameEntry;
 private:
     void timerCallback() override;
+    int helpAt = 0;
 };
 
 } // namespace kr_ui
@@ -390,6 +433,7 @@ public:
 private:
     KrProcessor &proc;
     juce::SharedResourcePointer<kr_ui::UiResources> resources;
+    juce::SharedResourcePointer<kr_ui::PlateHold> plates;
     MenuLook menuLook;
     kr_ui::Shell shell;
     bool ready = false;
