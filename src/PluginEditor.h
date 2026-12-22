@@ -38,6 +38,8 @@ struct Fonts {
 };
 
 struct UiResources { UiResources() = default; ~UiResources(); };
+/* the panel's big pictures: only while a window is open (the rest stays as long as the plugin) */
+struct PlateHold { PlateHold() = default; ~PlateHold(); };
 
 class Shell;
 
@@ -388,6 +390,7 @@ public:
     swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     juce::String context(int index) const;
     void showHostMenu(int param);
+    void placeHelp();
     void choosePatch(juce::Component *near);
     void stepPatch(int d);
     void startWrite();
@@ -403,6 +406,7 @@ public:
     std::unique_ptr<juce::TextEditor> nameEntry;
 private:
     void timerCallback() override;
+    int helpAt = 0;
 };
 
 } // namespace kr_ui
@@ -429,6 +433,7 @@ public:
 private:
     KrProcessor &proc;
     juce::SharedResourcePointer<kr_ui::UiResources> resources;
+    juce::SharedResourcePointer<kr_ui::PlateHold> plates;
     MenuLook menuLook;
     kr_ui::Shell shell;
     bool ready = false;

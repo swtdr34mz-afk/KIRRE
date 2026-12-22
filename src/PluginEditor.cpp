@@ -63,6 +63,7 @@ Fonts &Fonts::get()
 }
 void Fonts::release() { delete fonts; fonts = nullptr; }
 UiResources::~UiResources() { Fonts::release(); kr_art::releaseCaches(); kr_plates::release(); }
+PlateHold::~PlateHold() { kr_plates::release(); }
 /* (large, clear print from the start - the Prophet-5 plugin's readability as the measure) */
 juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h * 1.32f)).withExtraKerningFactor(0.02f); }
 juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(title).withHeight(h * 1.15f)).withExtraKerningFactor(0.04f); }
@@ -190,7 +191,10 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
     float m = kr_param_max(i);
     auto k = kr_param_info(i)->kind;
     float step = (k == PK_CHOICE || k == PK_SWITCH) ? 1.0f / juce::jmax(1.0f, m) : 1.0f / 127.0f;
-    begin(); setNorm(norm() + ((swtd::wheelSteps(this, w) * step)) * ((k != PK_CHOICE && std::abs(w.deltaY) > 0.3f) ? 3.0f : 1.0f)); end();
+    const int d = swtd::wheelSteps(this, w);
+    if (d == 0) return;
+    swtd::gestureTouch(this, shell.proc.param(i));   /* (one gesture for a whole turn of the wheel) */
+    setNorm(norm() + (float)d * step * ((k != PK_CHOICE && std::abs(w.deltaY) > 0.3f) ? 3.0f : 1.0f));
 }
 
 /* ---------------------------------------------------------------------------- the VALUE dial --- */
@@ -435,10 +439,11 @@ bool Vfd::refresh()
         b = fit(sh.context(p), krValueText(p, P.value(p)));
     } else {
         int prog = P.currentPatch();
-        juce::String name = P.patchName(prog).substring(0, 16);
-        if (P.edited()) name += "*";
-        a = fit(sh.programNumber(prog), name);
+        juce::String name = P.patchName(prog), star = P.edited() ? "*" : "";
         juce::String cat = prog < KR_NPRESETS ? juce::String(KR_PRESETS[prog].category) : "USER";
+        /* (a long name takes the upper line for itself, the number goes down to the category) */
+        if ((name + star).length() < COLS - 3) a = fit(sh.programNumber(prog), name + star);
+        else { a = name.substring(0, COLS - star.length()) + star; cat = sh.programNumber(prog) + " " + cat; }
         juce::String right = P.comparing ? "COMPARE" : P.arpStep.load() >= 0 ? "ARP " + juce::String(P.arpStep.load() + 1) : juce::String();
         b = fit(cat, right);
     }
@@ -522,8 +527,8 @@ void Shell::resized()
     panel.setBounds(0, 0, (int)panel.width(), (int)panel.height());
     palette.setTopLeftPosition(0, 0);
     palette.setTransform(juce::AffineTransform::scale(panel.width() / Palette::W));   /* (it has more on it: laid out wider) */
-    help.setVisible(!paletteOpen());
-    help.place(kr_layout::HELP_X / (float)getWidth(), kr_layout::HELP_Y / (float)getHeight(), kr_layout::HELP_D / (float)getWidth());
+    helpAt = 0;
+    placeHelp();
     zoom.resized();
 }
 Shell::~Shell() { stopTimer(); }
@@ -663,7 +668,7 @@ void Shell::choosePatch(juce::Component *near)
     m.showMenuAsync(menuAt(*near), [self](int r) {
         if (self == nullptr || r <= 0) return;
         if (r >= 900100 && r <= 900104) {
-            if (auto *vp = self->proc.apvts.getParameter("vcm")) vp->setValueNotifyingHost(vp->convertTo0to1((float)((r - 900100) * 25)));
+            if (auto *vp = self->proc.apvts.getParameter("vcm")) { swtd::gestureBegin(vp); vp->setValueNotifyingHost(vp->convertTo0to1((float)((r - 900100) * 25))); swtd::gestureEnd(vp); }
             return;
         }
         if (r == 100001) { pfio::open(KrProcessor::presetFolder()); return; }
@@ -734,7 +739,17 @@ void Shell::valueStep(int d, bool fine)
     touched(p);
 }
 
-void Shell::timerCallback() { if (int p = watch.poll(proc); p >= 0 && p < KR_NPARAM) touched(p); if (palette.isVisible()) palette.tick(); else panel.tick(); }
+/* ("?" and Ko-fi belong to the whole panel: gone while a section is up close) */
+void Shell::placeHelp()
+{
+    const bool v = !paletteOpen() && zoom.zoomedSection() < 0;
+    if (v == help.isVisible() && helpAt == getWidth()) return;
+    helpAt = getWidth();
+    help.setVisible(v);
+    help.place(kr_layout::HELP_X / (float)getWidth(), kr_layout::HELP_Y / (float)getHeight(), kr_layout::HELP_D / (float)getWidth());
+}
+
+void Shell::timerCallback() { placeHelp(); if (int p = watch.poll(proc); p >= 0 && p < KR_NPARAM) touched(p); if (palette.isVisible()) palette.tick(); else panel.tick(); }
 
 /* ----------------------------------------------------------------------------------- editor --- */
 MenuLook::MenuLook()

@@ -7,6 +7,7 @@
 #include "PluginEditor.h"
 #include "SwtdGesture.h"
 #include "Art.h"
+#include "Plates.h"
 #include "Theme.h"
 #include <cmath>
 
@@ -72,7 +73,7 @@ void PFader::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDeta
     int i = index();
     auto k = kr_param_info(i)->kind;
     float step = (k == PK_CHOICE || k == PK_SWITCH) ? 1.0f / juce::jmax(1.0f, kr_param_max(i)) : 1.0f / 127.0f;
-    begin(); setNorm(norm() + ((swtd::wheelSteps(this, w) * step))); end();
+    if (int d = swtd::wheelSteps(this, w)) { swtd::gestureTouch(this, shell.proc.param(i)); setNorm(norm() + (float)d * step); }
 }
 
 void PLeds::paint(juce::Graphics &g)
@@ -132,7 +133,9 @@ void PSelect::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDet
 {
     if (w.deltaY == 0.0f) return;
     int d = (-swtd::wheelSteps(this, w));
-    begin(); setValue(value() + (float)d); end();
+    if (d == 0) return;
+    swtd::gestureTouch(this, shell.proc.param(index()));
+    setValue(juce::jlimit(0.0f, kr_param_max(index()), value() + (float)d));
     repaint();
 }
 
@@ -318,13 +321,11 @@ void Palette::paint(juce::Graphics &g)
         }
         b.setColour(Colour(0x55fff0e6)); b.drawLine(EAR + 8, 1.6f, w - EAR - 8, 1.6f, 1.2f);
         b.setColour(Colour(0x90000000)); b.strokePath(unit, juce::PathStrokeType(1.6f));
-        /* the walnut cheeks, the corner screws, a breath of snow at the bottom */
-        kr_art::wood(b, { 0, 0, EAR, h }, 0x7A11u, true);
-        kr_art::wood(b, { w - EAR, 0, EAR, h }, 0x7A22u, false);
-        kr_art::screw(b, { EAR + 16, 16 }, 6.0f, 0xA11u, false);
-        kr_art::screw(b, { w - EAR - 16, 16 }, 6.0f, 0xA12u, false);
-        kr_art::screw(b, { EAR + 16, h - 18 }, 6.0f, 0xA13u, false);
-        kr_art::screw(b, { w - EAR - 16, h - 18 }, 6.0f, 0xA14u, false);
+        /* the walnut cheeks, a breath of snow at the bottom */
+        /* (the panel's own cheeks) */
+        const float cheek = 60.0f, dens = sc * EAR / cheek;
+        b.drawImage(kr_plates::cut(false, { 0, 0, cheek, kr_layout::H }, dens), juce::Rectangle<float>(0, 0, EAR, h), juce::RectanglePlacement::stretchToFit);
+        b.drawImage(kr_plates::cut(false, { kr_layout::W - cheek, 0, cheek, kr_layout::H }, dens), juce::Rectangle<float>(w - EAR, 0, EAR, h), juce::RectanglePlacement::stretchToFit);
         if (kr_theme::xmas) kr_art::snow(b, { w * 0.5f, h - 26, w * 0.4f, 22 }, 0x5A0u, 1);
         /* years of use: the lacquer chipped at a few frame corners, a scratch here and there where a cap was pushed past */
         juce::Random rnd(0x5EEDu);

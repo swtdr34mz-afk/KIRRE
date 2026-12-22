@@ -143,8 +143,8 @@ void PanelView::build()
 
     /* ---- the top */
     knob("Volume", fixed(P_VOLUME), "volume", P_TUNE, "tune");
-    knob("Drive", fixed(P_DRIVE), "drive", P_FM, "fm");
-    sw("Dual Mode", P_DUAL); sw("Osc Sync", P_SYNC); sw("Mono", P_MONO); sw("MPE", P_MPE);
+    knob("Drive", fixed(P_DRIVE), "filter drive", P_FM, "fm");
+    sw("Dual Mode", P_DUAL); sw("Osc Sync", P_SYNC); sw("Mono", P_MONO); keys.back()->name = "voice mono"; sw("MPE", P_MPE);
     knob("Glide", fixed(P_GLIDE), "glide", P_PANORAMA, "voice width");
     knob("Dual Detune", fixed(P_DUAL_DET), "voice detune");
     knob("Voices", fixed(P_VOICES), "voices", P_BEND, "bend");
@@ -154,7 +154,8 @@ void PanelView::build()
         return st < 0 || (st & 1) == 0 ? 1.0f : 0.45f;
     }, P_ARP_ON);
     sw("Hold", P_ARP_HOLD); sw("Sync", P_ARP_SYNC);
-    knob("Mode", fixed(P_ARP_MODE), "arpeggiator mode", P_ARP_RANGE, "range");
+    keys.back()->name = "arp sync";
+    knob("Mode", fixed(P_ARP_MODE), "arp mode", P_ARP_RANGE, "range");
     knob("Pattern", fixed(P_ARP_PATTERN), "pattern", P_ARP_DIV, "division");
     knob("Gate", fixed(P_ARP_GATE), "gate", P_ARP_TEMPO, "tempo");
 
@@ -236,7 +237,7 @@ void PanelView::build()
 
     /* ---- the amp's and the free envelope, the amp */
     for (int i = 0; i < 2; i++)
-        key(i ? "Aux" : "Amp", [&S, i] { S.egSel = 2 * i; S.touched(S.egP(0)); }, [&S, i] { return S.egSel == 2 * i ? 1.0f : 0.0f; });
+        key(i ? "Aux" : "Amp", [&S, i] { S.egSel = 2 * i; S.touched(S.egP(0)); }, [&S, i] { return S.egSel == 2 * i ? 1.0f : 0.0f; })->name = i ? "aux envelope" : "amp envelope";
     knob("Amp Level", fixed(P_LEVEL), "amp level");
     knob("Amp Velocity", fixed(P_A_VEL), "amp velocity");
     knob("Pan", fixed(P_PAN), "pan");
@@ -398,7 +399,7 @@ void PanelView::buildScreens()
             const bool used = (int)std::lround(P.value(p)) != MS_OFF && (int)std::lround(P.value(p + 1)) != MD_OFF;
             juce::Rectangle<float> b(r.getX() + w * (float)(i / 3), r.getY() + h * (float)(i % 3), w, h);
             if (i == S.slotSel) { g.setColour(DIM.withAlpha(0.27f)); g.fillRoundedRectangle(b.reduced(4.0f, 2.0f), 3.0f); }
-            const Colour c = used ? INK : DIM.withAlpha(i == S.slotSel ? 0.85f : 0.5f);
+            const Colour c = used ? INK : DIM.withAlpha(i == S.slotSel ? 0.95f : 0.78f);
             auto t = b.reduced(12.0f, 0.0f);
             mono(g, juce::String(i + 1), t.removeFromLeft(18.0f), 17.0f, c, Justification::centredLeft);
             mono(g, value(P, p), t.removeFromLeft(68.0f), 17.0f, c, Justification::centredLeft);
