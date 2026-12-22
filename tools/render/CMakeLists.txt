@@ -15,11 +15,11 @@ else()
     FetchContent_MakeAvailable(juce)
 endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-set(SRCS ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/PanelView.cpp ${R}/src/Palette.cpp ${R}/src/Art.cpp
+set(SRCS ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/PanelView.cpp ${R}/src/Plates.cpp ${R}/src/Palette.cpp ${R}/src/Art.cpp
     ${R}/dsp/kr.c ${R}/dsp/params.c ${R}/dsp/presets.c ${R}/dsp/fx.c ${R}/dsp/waves.c)
 juce_add_binary_data(KRRenderData SOURCES
-    ${R}/fonts/Poppins-Medium.ttf ${R}/fonts/Poppins-Bold.ttf ${R}/fonts/BarlowCondensed-SemiBold.ttf
-    ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png)
+    ${R}/fonts/BarlowCondensed-SemiBold.ttf
+    ${R}/fonts/ShareTechMono-Regular.ttf ${R}/res/panel-off.jpg ${R}/res/panel-on.jpg)
 set(DEFS JucePlugin_Name="KIRRE" JucePlugin_VersionString="0.1.0" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0
     JucePlugin_IsMidiEffect=0 JucePlugin_EditorRequiresKeyboardFocus=0
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ALSA=0 JUCE_JACK=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_REPORT_APP_USAGE=0

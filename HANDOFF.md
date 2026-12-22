@@ -1,10 +1,10 @@
-# HANDOFF: GUI reface (2026-12-22)
+# HANDOFF: the new face (2026-12-22)
 
-State: study 1 (the grey one) is chosen, reworked on a mirrored grid as `tools/reface/e.py` (picture `docs/reface/KIRRE-1b-symmetrisch.jpg`), waiting for the go.
-Nothing in the plugin has changed yet. `python3 e.py` also measures the symmetry (columns, pitches, margins).
+State: the panel is new (PR "The new face"). It is a 3D render: `tools/panel/panel.py` holds the layout, `desk.py` the renderer, `plates.py` packs the
+pictures. How to: the top of `panel.py`. After a change of the layout: check, header, both renders, plates - in that order.
 
-- Pictures: `docs/reface/`. Scenes: `tools/reface/` (`desk.py` = the renderer, `a`..`d.py` = the four panels).
-- Render: `pip install bpy cairocffi opencv-python`, then `python3 b.py out.png 2200 56 ["(x,y,w,h)"]`. Without arguments it only checks the layout
-  (print on print, print on lines, controls into each other). Font paths at the top of `desk.py` point to this repo's and VORSPIEL's `fonts/`.
-- Next: render the parts singly (knob variants, keys lit/unlit, faders, LEDs), rebuild `PanelView`.
-- Parameter IDs stay as they are.
+- `src/Plates.*` cuts parts out of the two pictures at the size shown; `src/PanelView.cpp` says what each part sets and draws the screens;
+  the controls are in `src/PluginEditor.cpp`. The fader page (`src/Palette.cpp`) still draws itself.
+- Parameter IDs are unchanged. Only on the fader page: the delay's right time and mono, the MPE bend range.
+- Checks: `kr_ui_test` (second names, every parameter has a place, clicks land where the part is seen), `StandardTest` (`-DSWTD_STANDARD=ON`).
+- The manual (homepage, `tools/manuals/content.py`, `manuals/kirre`) goes out with the release.

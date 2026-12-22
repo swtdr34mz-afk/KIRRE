@@ -3,20 +3,20 @@
 A virtual analog synthesizer by **swtdr34mz**, in the spirit of the Waldorf Kyra: two oscillator groups that sound
 together (saw, pulse and one of 128 single-cycle waves each, a sub under each), the HYPERSAW, DUAL MODE, two ladder
 filters with four routings, three envelopes with SLOPE, three LFOs, a six-slot modulation matrix, the arpeggiator and
-seven effects - up to 32 voices, MPE. A desktop top in deep petrol metallic with copper print, machined aluminium
-knobs, black keys, walnut cheeks and an OLED.
+seven effects - up to 32 voices, MPE. A desktop top in dark grey lacquer with white and light blue print, silver caps,
+black keys that light up from inside, walnut cheeks and a wide OLED: rendered in 3D (`tools/panel`), every knob and key a model.
 VST3 for Windows, VST3 / AU / Standalone for the Mac (with an installer), VST3 / LV2 / Standalone for Linux.
 
 ![KIRRE](docs/panel.jpg)
 
 ## Klang
 
-- **OSC 1 / OSC 2:** Saw, Pulse (Width) und Wave gleichzeitig, jede mit eigenem Pegel (MIX); 128 eigene Wellen in acht
-  Familien (Basic, Analog, FM, Overtone, Vocal, Digital, Organ, Metal) – ein kleines Display zeigt die gewählte;
-  Tune (±24 Halbtöne), OSC 2 mit Detune (±50 Cent); LFO 1 auf die Tonhöhe (vibrato), LFO 2 auf die Pulsbreite (pwm).
-- **SUBS:** unter jeder Gruppe ein Sub (Saw, Square, Pulse, Triangle; Grundton oder eine Oktave tiefer; Detune).
+- **OSC 1 / OSC 2:** Saw, Pulse (Width) und Wave gleichzeitig, jede mit eigenem Pegel ; 128 eigene Wellen in acht
+  Familien (Basic, Analog, FM, Overtone, Vocal, Digital, Organ, Metal) – das Display zeigt die gewählten;
+  Tune (±24 Halbtöne), OSC 2 mit Detune (±50 Cent); LFO 1 auf die Tonhöhe, LFO 2 auf die Pulsbreite.
+- **SUB 1 / SUB 2:** unter jeder Gruppe ein Sub (Saw, Square, Pulse, Triangle; Grundton oder eine Oktave tiefer; Detune).
 - **HYPERSAW:** OSC 1's Saw wird zu sechs Sägezähnen (Intensity, Spread, Sub: die äußeren zwei eine Oktave tiefer).
-- **COMMON:** Hard Sync, FM (Welle von OSC 2 auf OSC 1), AUX (Rauschen oder Ringmodulation), Drive in die Filter.
+- **Dazu:** Osc Sync, FM (Welle von OSC 2 auf OSC 1), Noise oder Ring mit eigenem Pegel, Drive in die Filter.
 - **DUAL MODE:** zwei Stimmen pro Taste, Detune und Width (Stereobreite).
 - **FILTERS:** zwei Ladder-Filter, LP / BP / HP mit 12 oder 24 dB; Cutoff, Resonance, Env (EG 2), Key; Routing
   Single, Serial, Parallel oder Dual Stereo (Filter 1 links, Filter 2 rechts) mit Balance; LFO 2 / LFO 3, Velocity.
@@ -27,30 +27,35 @@ VST3 for Windows, VST3 / AU / Standalone for the Mac (with an installer), VST3 /
   u. a. Wavetable-Position, Pulsbreiten, Pegel, FM, Hypersaw, Cutoffs, Resonanzen, Drive, Pan, Filter-Balance), Amount.
 - **ARPEGGIATOR:** Up, Down, Up&Down, Chord, Random über 1–3 Oktaven, 16 Patterns, Division, Gate, eigenes Tempo
   oder das der DAW, Hold.
-- **EFFECTS:** EQ (Low-Shelf, zwei Mitten mit eigenem Q, High-Shelf, jede Frequenz frei; Tasten *eq lo* / *eq hi*), Formant, Distortion (Soft / Hard Rectifier, Bit Crusher I / II, Gnasher), Phaser, Chorus /
+- **EFFECTS:** EQ (Low-Shelf, zwei Mitten mit eigenem Q, High-Shelf, jede Frequenz frei; Zeilen *EQ Low* / *EQ High*), Formant, Distortion (Soft / Hard Rectifier, Bit Crusher I / II, Gnasher), Phaser, Chorus /
   Flanger / Doubler / Slapback, Delay (Stereo oder Ping-Pong, im Tempo), Reverb; ein Limiter am Ende.
-- **Stimmen:** 8, 16, 24 oder 32; Mono mit Legato-Glide, Glide, Bend Range; **MPE** (Taste *mpe*: jede Note ihr
+- **Stimmen:** 8, 16, 24 oder 32; Mono mit Legato-Glide, Glide, Bend Range; **MPE** (Taste *MPE*: jede Note ihr
   eigenes Pitchbend, Pressure und Slide; Bend-Bereich 12/24/48 auf der Fader-Seite).
-- **38 Werks-Patches:** Pads, Leads, Bässe, Keys, Plucks, Arps, Effekte.
+- **Patches:** Init und drei SIGNATURE-Sounds zum Auseinandernehmen; eigene Patches werden als Dateien gespeichert.
 
 ## Bedienung
 
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW (MIDI Learn,
   Automation) – auf Reglern und Tasten. **CC 74** verschiebt die Cutoffs um die Reglerstellung herum, ohne sie
   festzuhalten (mit MPE: pro Note).
-- **Select-Tasten** wie am Kyra: SUBS (sub 1 / 2), FILTERS (filter 1 / 2), ENVELOPES (amp / filter / aux), LFO (1–3),
-  MOD MATRIX (Slot 1–6) und EFFECTS (eq … reverb) wählen, was die Regler daneben einstellen. Die LED der gewählten
-  leuchtet hell; was in Gebrauch ist, glimmt schwach. Bei den Effekten steht über jedem Regler, was er gerade tut.
-- **Display:** zeigt den zuletzt bewegten Parameter mit Wert und wozu er gehört. Klick aufs Display: Patch-Liste
-  (dort auch *Open patch folder* und *Import patches...*); Mausrad: nächster Patch.
-- **VALUE:** stellt den zuletzt bewegten Parameter in Schritten, sonst den Patch. **dec / inc:** Patch zurück / vor,
-  **write:** speichern (Dokumente/KIRRE/Patches), **compare:** gespeicherte Fassung gegen die bearbeitete.
+- **Zwei Namen, ein Regler** wie am Kyra: Steht unter einem Regler ein zweiter Name in Blau, stellt ein Klick darauf den Regler
+  auf diese Funktion um (der Name wird hell hinterlegt); ein Klick auf den weißen Namen schaltet zurück.
+- **Auswahl:** FILTERS (1 / 2), ENVELOPES (Amp / Aux; die Hüllkurve der Filter hat eigene Regler), LFOs (1–3). Die Taste des
+  gewählten Teils leuchtet. **Route** schaltet das Routing der Filter weiter, die LEDs darunter lassen sich auch direkt anklicken.
+- **MOD MATRIX:** alle sechs Slots stehen im Display; ein Klick darauf oder *Select* wählt den, den die drei Regler einstellen.
+- **EFFECTS:** Tabelle mit allen acht Zeilen; Klick auf eine Zeile (oder die Pfeiltasten) legt sie auf die fünf Regler darüber,
+  in ihrer Spalte steht, was jeder stellt. Eine LED zeigt, welche Effekte an sind.
+- **Display:** Patch, beide Wellen und die Kurve des gewählten Filters; bewegt sich ein Regler, steht oben sein Name mit Wert.
+  Klick auf den Namen (oder *Browse*): Patch-Liste (dort auch *Open patch folder* und *Import patches...*), Klick auf eine Welle:
+  alle 128 Wellen; Mausrad: nächster Patch.
+- **Das kleine Rad** unter dem Display stellt den zuletzt bewegten Parameter in Schritten, sonst den Patch. **Pfeile:** Patch
+  zurück / vor, **Write:** speichern (Dokumente/KIRRE/Patches), **Compare:** gespeicherte Fassung gegen die bearbeitete.
 - **Section-Zoom:** Auf den Namen einer Sektion klicken (eine Lupe erscheint) – sie kommt groß und scharf nach vorn.
   Zurück: das X, ESC, ein Klick daneben oder nochmal auf den Namen.
 
 ![Section-Zoom](docs/zoom.jpg)
 
-- **faders** (im PATCH-Feld) schaltet auf die Fader-Seite um – alle Parameter auf einmal, ohne Select-Tasten, in
+- **Faders** (unter dem Display) schaltet auf die Fader-Seite um – alle Parameter auf einmal, ohne Auswahl, in
   derselben Fenstergröße. **panel** schaltet zurück.
 
 ![KIRRE mit Fadern](docs/panel-faders.jpg)

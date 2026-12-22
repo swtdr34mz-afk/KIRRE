@@ -80,7 +80,7 @@ void PLeds::paint(juce::Graphics &g)
     int sel = (int)std::lround(value());
     g.setFont(Fonts::get().print(16.0f));
     for (int i = 0; i < names.size(); i++) {
-        float y = ROW * 0.5f + ROW * (float)i;
+        float y = PAD + ROW * 0.5f + ROW * (float)i;
         kr_art::led(g, { 14.0f, y }, 4.5f, C_LED, i == sel ? 1.0f : 0.0f);
         g.setColour(i == sel ? C_INK : C_INK.withAlpha(0.7f));
         g.drawText(names[i], juce::Rectangle<float>(27.0f, y - ROW * 0.5f, (float)getWidth() - 27.0f, ROW), juce::Justification::centredLeft);
@@ -89,7 +89,7 @@ void PLeds::paint(juce::Graphics &g)
 void PLeds::mouseDown(const juce::MouseEvent &e)
 {
     if (hostMenu(e)) return;
-    int i = juce::jlimit(0, names.size() - 1, (int)(e.position.y / ROW));
+    int i = juce::jlimit(0, names.size() - 1, (int)((e.position.y - PAD) / ROW));
     begin(); setValue((float)i); end();
     repaint();
 }
@@ -251,7 +251,7 @@ void Palette::layout(float width, float height)
                     addAndMakeVisible(*f); ctrls.push_back(std::move(f));
                 } else if (c.kind == 1) {
                     auto l = std::make_unique<PLeds>(shell, p, c.l, c.names);
-                    l->setBounds((int)(cx + 1), (int)(cy + 28), (int)(cw - 8), (int)(PLeds::ROW * (float)c.names.size()) + 4);
+                    l->setBounds((int)(cx + 1), (int)(cy + 28 - PLeds::PAD), (int)(cw - 8), (int)(PLeds::ROW * (float)c.names.size() + 2 * PLeds::PAD));
                     labels.push_back({ { cx + cw * 0.5f, cy + 14.0f }, c.l });
                     addAndMakeVisible(*l); ctrls.push_back(std::move(l));
                 } else if (c.kind == 3) {
@@ -304,7 +304,7 @@ void Palette::paint(juce::Graphics &g)
             prints.push_back({ { bands[k].r.getCentreX() + 30.0f, bands[k].r.getBottom() - 30.0f }, 8.5f, 0.3f * (float)k, (juce::uint32)(40 + k) });
         std::vector<kr_art::Zone> zones;
         for (auto &bd : bands) zones.push_back({ bd.r.reduced(3.0f), 9.0f, kr_theme::BOX, 1.12f });
-        auto coat = kr_art::paint((int)w, (int)h, sc, C_COAT, 0x7B3u, kr_art::LAMP, wear, prints, nullptr, 0.85f, 0.3f, {}, &zones);
+        auto coat = kr_art::paint((int)w, (int)h, sc, C_COAT, 0x7B3u, kr_art::LAMP, wear, prints, nullptr, 0.45f, 0.0f, {}, &zones);
         bg = juce::Image(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
         juce::Graphics b(bg);
         b.addTransform(juce::AffineTransform::scale(sc));

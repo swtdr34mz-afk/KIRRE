@@ -1,11 +1,11 @@
-"""KIRRE reface studies: a whole panel as one 3D scene. Print is drawn with cairo and lies on the metal as ink,
+"""A whole panel as one 3D scene. Print is drawn with cairo and lies on the metal as ink,
    every control is modelled, one softbox at the upper left lights it (Blender Cycles)."""
 import math, os, random, sys
 import cairocffi as cairo, numpy as np, cv2
-F="/home/claude/kirre/fonts/"; V="/home/claude/swtdr34mz-afk/vorspiel/fonts/"
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)),"..",".."); F=R+"/fonts/"
 from PIL import Image, ImageFont, ImageDraw
 TS=2.0
-FONTS={"c":F+"BarlowCondensed-SemiBold.ttf","b":V+"Barlow-Bold.ttf","m":V+"Barlow-SemiBold.ttf","P":F+"Poppins-Bold.ttf","mono":V+"ShareTechMono-Regular.ttf","a":F+"AnonymousPro-Bold.ttf"}
+FONTS={"c":F+"BarlowCondensed-SemiBold.ttf","mono":F+"ShareTechMono-Regular.ttf"}
 _fc={}
 def font(k,s):
     if (k,s) not in _fc: _fc[(k,s)]=ImageFont.truetype(FONTS[k],s)
@@ -44,7 +44,8 @@ class Layer:
         s.boxes.append((x0,y-ch/2-1,w*k,ch+ (size*.2 if any(q in t for q in "gjpqy,") else 2),t)); return w*k
     def arr(s): return np.ndarray((s.h,s.w,4),np.uint8,bytearray(s.s.get_data())).copy()[...,:3][...,::-1]
 class Desk:
-    def __init__(s,W,H,T):
+    def __init__(s,W,H,T,on=None):
+        s.on=on; s.K=[]; s.B=[]; s.L=[]; s.S=[]
         s.W,s.H,s.T=W,H,T; s.al=Layer(W,H,T["case"]); s.em=Layer(W,H,(0,0,0)); s.ro=Layer(W,H,(T.get("rough",.45),)*3); s.o=[]; s.parts=[]; s.rnd=random.Random(7)
     def field(s,x,y,w,h,title=None,r=5,col=None,plate=False,ta="l",line=None,tx=None):
         T=s.T; col=col or T["field"]
@@ -55,7 +56,8 @@ class Desk:
         T=s.T; w=s.al.text(x,y,t,T.get("tsize",27),T["title"],T.get("tfont","c"),al,sp=T.get("tsp",1.2))
         if T.get("under"): x0=x if al=="l" else x-w/2; s.al.ln([(x0,y+17),(x0+w,y+17)],T["title"],1.4)
     def label(s,x,y,t,col=None,size=None,al="c",f=None,maxw=None): s.al.text(x,y,t,size or s.T.get("lsize",22),col or s.T["ink"],f or s.T.get("lfont","c"),al,maxw=maxw)
-    def knob(s,x,y,t,v,sub=None,R=30,kind="cap",bi=False,ring=None,mod=None,lab=True,subon=False):
+    def knob(s,x,y,t,v,sub=None,R=30,kind="cap",bi=False,ring=None,mod=None,lab=True,subon=False,id=None):
+        s.K.append((id or t,x,y,R,kind!="cap",t,sub)); subon=bool(s.on)
         T=s.T; q=R*1.17+12 if ring is not None else R*1.17+12 if s.T.get('ticks') else R; s.parts.append((x-q*.94,y-max(q,R*1.2),2*q*.94,max(q,R*1.2)+R,t)); s.o.append(("knob",x,y,R,kind,v,s.rnd.random()))
         a=lambda q:(-140+280*q)*math.pi/180
         if T.get("ticks"):
@@ -72,12 +74,13 @@ class Desk:
                 if on: s.em.disc(px,py,2.2,ring)
                 elif m: s.em.disc(px,py,2.2,T["mod"])
         if lab:
-            d=R*1.17+T.get("lgap",19); s.label(x,y+d,t)
+            d=R*1.17+T.get("lgap",19); s.label(x,y+d,t,T["dim"] if sub and subon else None)
             if sub: 
                 if subon: 
-                    w=font("c",40).getlength(sub)/40*21+12; s.al.rr(x-w/2,y+d+11,w,23,3,T["tag"]); s.label(x,y+d+22.5,sub,(1,1,1),21)
+                    w=font("c",40).getlength(sub)/40*21+12; s.al.rr(x-w/2,y+d+11.5,w,22,3,T["tag"]); s.label(x,y+d+22.5,sub,(1,1,1),21)
                 else: s.label(x,y+d+22,sub,T["sub"],21)
-    def key(s,x,y,t,on=False,held=False,w=62,h=34,sym=None,led=False,size=20):
+    def key(s,x,y,t,on=False,held=False,w=62,h=34,sym=None,led=False,size=20,id=None):
+        s.B.append((id or t,x,y,w,h)); on,held=(bool(s.on),False) if s.on is not None else (on,held)
         T=s.T; s.parts.append((x-w/2,y-h/2,w,h,t)); s.o.append(("key",x,y,w,h,held,on,s.rnd.random()))
         s.al.rr(x-w/2-4,y-h/2-4,w+8,h+8,5,T["key"]); s.ro.rr(x-w/2-4,y-h/2-4,w+8,h+8,5,(.42,)*3)
         L=s.em if on else s.al; col=T["lit"] if on else T["keyink"]
@@ -93,7 +96,9 @@ class Desk:
         E={"l":[(-5,-6),(-11,0),(-5,6)],"r":[(5,-6),(11,0),(5,6)],"up":[(-6,-3),(0,-9),(6,-3)],"dn":[(-6,3),(0,9),(6,3)],"+":[(0,-7),(0,7)]}.get(k)
         if E: L.ln([(x+a*q,y+b*q) for a,b in E],col,2.2)
     def frame(s,x,y,w,h,col=None): s.al.rr(x,y,w,h,3,col or s.T["frame"])
-    def led(s,x,y,on=False,col=None): s.parts.append((x-9,y-9,18,18,'led')); s.o.append(("led",x,y,on,col or s.T["lit"])); 
+    def led(s,x,y,on=False,col=None):
+        if s.on is not None: on=False
+        s.L.append((x,y)); s.parts.append((x-9,y-9,18,18,'led')); s.o.append(("led",x,y,on,col or s.T["lit"])); 
     def leds(s,x,y,names,sel,dy=27,al="l",size=21):
         for i,n in enumerate(names):
             s.led(x,y+i*dy,i==sel); s.label(x+17,y+i*dy,n,s.T["ink"] if i==sel else s.T.get("dim",s.T["ink"]),size,"l")
@@ -103,10 +108,11 @@ class Desk:
             yy=y+h*i/10; L=9 if i%5==0 else 5; s.al.ln([(x-w/2-3-L,yy),(x-w/2-3,yy)],s.T["ink"],1.5,.6 if i%5==0 else .35)
         s.o.append(("fader",x,y+h*(1-v),w,cap,s.rnd.random(),col))
         if t: s.label(x,y+h+30,t)
-    def screen(s,x,y,w,h,draw,bez=10):
+    def screen(s,x,y,w,h,draw,bez=10,id=None):
+        s.S.append((id,x,y,w,h)); draw=(lambda *a:None) if s.on is not None else draw
         s.parts.append((x-bez,y-bez,w+2*bez,h+2*bez,"screen")); s.o.append(("screen",x,y,w,h,bez)); s.al.rr(x-bez,y-bez,w+2*bez,h+2*bez,6,(.008,.008,.009)); s.em.c.save(); s.em.c.rectangle(x,y,w,h); s.em.c.clip(); draw(s.em,x,y,w,h); s.em.c.restore()
     def logo(s,x,y,h):
-        im=Image.open("/home/claude/kirre/res/swtdr34mz-tag.png").convert("RGBA"); w=im.size[0]*h/im.size[1]; im=im.resize((round(w*TS),round(h*TS)),Image.LANCZOS); a=np.asarray(im).astype(np.float32); pm=a.copy(); pm[...,:3]*=a[...,3:]/255
+        im=Image.open(R+"/res/swtdr34mz-tag.png").convert("RGBA"); w=im.size[0]*h/im.size[1]; im=im.resize((round(w*TS),round(h*TS)),Image.LANCZOS); a=np.asarray(im).astype(np.float32); pm=a.copy(); pm[...,:3]*=a[...,3:]/255
         b=pm[...,[2,1,0,3]].astype(np.uint8); su=cairo.ImageSurface(cairo.FORMAT_ARGB32,im.size[0],im.size[1],data=bytearray(np.ascontiguousarray(b).tobytes()),stride=im.size[0]*4)
         c=s.al.c; c.save(); c.translate(x-w,y); c.scale(1/TS,1/TS); c.set_source_surface(su); c.paint(); c.restore()
     def wear(s):
@@ -250,8 +256,10 @@ class Desk:
                 for (a,b,c_,d_) in ((x-b_,y-b_,w_+2*b_,b_),(x-b_,y+h_,w_+2*b_,b_),(x-b_,y-1,b_,h_+2),(x+w_,y-1,b_,h_+2)): slab(a+c_/2,b+d_/2,c_,d_,1.6,0,5.2,1.0,bez)
                 g,gn,gp=base("scr",(.004,.005,.006),.16,0,.22); ge=gn.nodes.new("ShaderNodeNewGeometry"); mp=gn.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value=(1/W,1/H,0); mp.inputs["Location"].default_value=(.5,.5,0); gn.links.new(ge.outputs["Position"],mp.inputs[0]); t=gn.nodes.new("ShaderNodeTexImage"); t.image=img["e"]; gn.links.new(mp.outputs[0],t.inputs[0]); gn.links.new(t.outputs[0],gp.inputs["Emission Color"]); gp.inputs["Emission Strength"].default_value=T.get("scrk",1.15)
                 q0,q1=P(x,y+h_,2.8),P(x+w_,y,2.8); mesh([q0,(q1[0],q0[1],2.8),q1,(q0[0],q1[1],2.8)],[(0,1,2,3)],[g],smooth=False)
+        if s.on is not None:      # (the pointers turn in the plugin: not in the picture)
+            for o in [o for o in bpy.data.objects if o.type=="MESH" and o.data.materials and o.data.materials[0] in (ptr,ptw)]: bpy.data.objects.remove(o)
         S.render.filepath=d+"_o.png"; bpy.ops.render.render(write_still=True)
         im=cv2.imread(d+"_o.png"); im=cv2.resize(im,(px,round(px*ch/cw)),interpolation=cv2.INTER_CUBIC).astype(np.float32)/255
-        e=s.em.arr()[...,::-1][int(cy*TS):int((cy+ch)*TS),int(cx*TS):int((cx+cw)*TS)]; e=cv2.resize(e,(im.shape[1],im.shape[0]),interpolation=cv2.INTER_AREA).astype(np.float32)/255; u=px/cw; gl=sum(k_*cv2.GaussianBlur(e,(0,0),r_*u) for r_,k_ in ((3,.30),(9,.26),(26,.20)))*T.get("bloom",1)
+        e=s.em.arr()[...,::-1][int(cy*TS):int((cy+ch)*TS),int(cx*TS):int((cx+cw)*TS)]; e=cv2.resize(e,(im.shape[1],im.shape[0]),interpolation=cv2.INTER_AREA).astype(np.float32)/255; u=px/cw; gl=sum(k_*cv2.GaussianBlur(e,(0,0),r_*u) for r_,k_ in (((3,.30),(9,.26),(26,.20)) if s.on is None else ((3,.30),(9,.20))))*T.get("bloom",1)
         im=1-(1-im)*(1-np.clip(gl,0,.9)); im=np.clip(im+np.random.default_rng(1).normal(0,.004,im.shape[:2])[...,None].astype(np.float32),0,1)
-        cv2.imwrite(out,(im*255+.5).astype(np.uint8)); print("wrote",out)
+        cv2.imwrite(out,(im*255+.5).astype(np.uint8),[cv2.IMWRITE_JPEG_QUALITY,91,cv2.IMWRITE_JPEG_SAMPLING_FACTOR,0x111111] if out.endswith("jpg") else []); print("wrote",out)
