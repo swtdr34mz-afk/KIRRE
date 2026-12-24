@@ -10,6 +10,7 @@
 #include "Plates.h"
 #include "Theme.h"
 #include <cmath>
+#include "../common/SwtdPicture.h"
 
 using namespace kr_ui;
 using juce::Colour;
@@ -308,7 +309,7 @@ void Palette::paint(juce::Graphics &g)
         std::vector<kr_art::Zone> zones;
         for (auto &bd : bands) zones.push_back({ bd.r.reduced(3.0f), 9.0f, kr_theme::BOX, 1.12f });
         auto coat = kr_art::paint((int)w, (int)h, sc, C_COAT, 0x7B3u, kr_art::LAMP, wear, prints, nullptr, 0.45f, 0.0f, {}, &zones);
-        bg = juce::Image(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
+        bg = swtd::picture(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
         juce::Graphics b(bg);
         b.addTransform(juce::AffineTransform::scale(sc));
         b.fillAll(Colour(0xff0a0a0b));

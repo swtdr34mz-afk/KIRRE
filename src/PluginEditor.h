@@ -441,5 +441,6 @@ private:
     swtd::Tips tips { this, "kirre", kTips };
     swtd::ValueEntry values { this, tips };
     std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KrEditor)
 };
