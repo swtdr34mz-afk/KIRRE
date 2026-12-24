@@ -172,7 +172,7 @@ void KrProcessor::handleMidi(const juce::MidiMessage &m)
     }
     else if (m.isController()) {
         int cc = m.getControllerNumber(), v = m.getControllerValue();
-        if (cc == 74 && member) kr_ch_slide(engine, chn, (float)v / 127.0f);
+        if (cc == 74 && member) kr_ch_slide(engine, chn, mpeSlide.map((float)v / 127.0f));
         else if (cc == 1) { kr_modwheel(engine, (float)v / 127.0f); wheelShown.store((float)v / 127.0f); }
         else if (cc == 64) kr_sustain(engine, v >= 64);
         else if (cc == 74) kr_brightness(engine, (float)v / 127.0f);   /* (moves the cutoffs around their knobs: never holds them) */
@@ -380,6 +380,7 @@ int KrProcessor::savePreset(const juce::String &name)
 void KrProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    mpeSlide.save(state);
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
@@ -408,6 +409,7 @@ void KrProcessor::setStateInformation(const void *data, int size)
     uiScale.store(xml->getDoubleAttribute("uiScale", 0.0) > 0.0 ? (float)juce::jlimit(0.25, 1.2, xml->getDoubleAttribute("uiScale")) : lastScale());
     uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
     auto mlState = juce::ValueTree::fromXml(*xml);
+    mpeSlide.load(mlState);
     midiLearn.load(mlState, *this);
     apvts.replaceState(mlState);
     comparing = false;
