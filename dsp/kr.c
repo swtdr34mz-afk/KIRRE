@@ -3,6 +3,7 @@
 /* The engine: voices (two oscillator groups with their subs, the hypersaw, two ladder filters, three envelopes, three
  * LFOs, the modulation matrix), DUAL mode, MPE, the arpeggiator, the effects. */
 #include "swtd_vcm.h"
+#include "EnvReach.h"
 #include "kr.h"
 #include "fx.h"
 #include "waves.h"
@@ -482,12 +483,13 @@ static void voice_render(kr_t *s, voice_t *v, float *l, float *r, int n)
     }
     /* ------------------------------------------------ the filters */
     const float key = v->pitch - 60.0f;
-    float f2depth = bp(s, P_F1_ENV) * (1.0f - u(s, P_F_VEL) + u(s, P_F_VEL) * vel);
-    float f2depth2 = bp(s, P_F2_ENV) * (1.0f - u(s, P_F_VEL) + u(s, P_F_VEL) * vel);
+    float f2vel = 1.0f - u(s, P_F_VEL) + u(s, P_F_VEL) * vel;
+    float f2depth = sgnsq(bp(s, P_F1_ENV) * f2vel) * 96.0f + swtd_reach_more(&ENV_REACH, u(s, P_F1_ENV)) * f2vel * f2vel;
+    float f2depth2 = sgnsq(bp(s, P_F2_ENV) * f2vel) * 96.0f + swtd_reach_more(&ENV_REACH, u(s, P_F2_ENV)) * f2vel * f2vel;
     float common = u(s, P_F_LFO2) * 48.0f * lfo[1] + sgnsq(bp(s, P_F_LFO3)) * 48.0f * lfo[2] + (s->bright - 0.5f) * 72.0f
                  + (mpe ? (v->mslide - 0.5f) * 72.0f : 0.0f) + md[MD_CUT] * 96.0f;
-    float c1 = 14.0f + 121.0f * u(s, P_F1_CUT) + sgnsq(f2depth) * 96.0f * e2 + u(s, P_F1_KEY) * key + common + md[MD_F1_CUT] * 96.0f + vk->cutoff * 12.0f;
-    float c2 = 14.0f + 121.0f * u(s, P_F2_CUT) + sgnsq(f2depth2) * 96.0f * e2 + u(s, P_F2_KEY) * key + common + md[MD_F2_CUT] * 96.0f + vk->cutoff2 * 12.0f;
+    float c1 = 14.0f + 121.0f * u(s, P_F1_CUT) + f2depth * e2 + u(s, P_F1_KEY) * key + common + md[MD_F1_CUT] * 96.0f + vk->cutoff * 12.0f;
+    float c2 = 14.0f + 121.0f * u(s, P_F2_CUT) + f2depth2 * e2 + u(s, P_F2_KEY) * key + common + md[MD_F2_CUT] * 96.0f + vk->cutoff2 * 12.0f;
     /* (key follow: 127 - an octave up the keys, an octave up the cutoff; 64 half that) */
     ladder_c L1, L2;
     ladder_coef(&L1, ch(s, P_F1_TYPE), n2f(c1), clampf(u(s, P_F1_RES) + md[MD_F1_RES] + vk->reso, 0.0f, 1.0f), sr);
