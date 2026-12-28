@@ -7,6 +7,11 @@
 #include <cmath>
 #include <mutex>
 #include "SwtdFolder.h"
+#include "../common/SwtdReachXml.h"
+#include "../dsp/EnvReach.h"
+
+/* the ENV AMOUNT knobs: a project or a preset from before their longer reach is converted when it is read */
+static bool isEnvAmount(const juce::String &id) { return id == "f1_env" || id == "f2_env"; }
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String krValueText(int i, float v)
@@ -324,6 +329,7 @@ void KrProcessor::keepLegacyBank()
         juce::XmlElement xml("KIRREPATCH");
         xml.setAttribute("name", juce::String(KR_LEGACY[k].name));
         xml.setAttribute("version", 1);
+        swtd::reach::mark(xml);
         for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(kr_param_info(i)->id, (double)v[(size_t)i]);
         auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(KR_LEGACY[k].name) + ".kirre");
         if (!f.existsAsFile())
@@ -340,7 +346,7 @@ void KrProcessor::loadUserPresets()
     std::vector<float> def((size_t)KR_NPARAM);
     kr_preset_values(0, def.data());
     for (auto &f : files)
-        if (auto xml = juce::XmlDocument::parse(f)) {
+        if (auto xml = swtd::reach::upgraded(juce::XmlDocument::parse(f), ENV_REACH, isEnvAmount)) {
             if (!xml->hasTagName("KIRREPATCH")) continue;
             UserPreset u;
             u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
@@ -360,6 +366,7 @@ int KrProcessor::savePreset(const juce::String &name)
     juce::XmlElement xml("KIRREPATCH");
     xml.setAttribute("name", clean);
     xml.setAttribute("version", 1);
+    swtd::reach::mark(xml);
     for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(kr_param_info(i)->id, (double)value(i));
     auto folder = presetFolder();
     folder.createDirectory();
@@ -388,12 +395,13 @@ void KrProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("patchName", patchName(program));
     if (uiScale.load() > 0.0f) xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiPalette", uiPalette.load());
+    swtd::reach::mark(*xml);
     copyXmlToBinary(*xml, dest);
 }
 
 void KrProcessor::setStateInformation(const void *data, int size)
 {
-    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    std::unique_ptr<juce::XmlElement> xml(swtd::reach::upgraded(getXmlFromBinary(data, size), ENV_REACH, isEnvAmount));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 1));
     hostProgram = juce::jlimit(0, KR_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < KR_NPRESETS ? program : 1));

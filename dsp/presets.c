@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (KIRRE) */
 /* Made by tools/make_presets.py - not to be edited by hand. */
 #include "presets.h"
+#include "EnvReach.h"
 #include <string.h>
 
 typedef struct { const char *id; float v; } kv_t;
@@ -1931,6 +1932,9 @@ void kr_legacy_values(int i, float *v)
     for (int k = 0; k < KR_NPARAM; k++) v[k] = kr_param_info(k)->def;
     if (i < 0 || i >= KR_NLEGACY) return;
     for (int k = 0; PV[i][k].id && k < 160; k++) if (idx[i][k] >= 0) v[idx[i][k]] = PV[i][k].v;
+    /* (made with the envelope's shorter reach: the same sound on the longer one) */
+    v[P_F1_ENV] = swtd_reach_upgrade(&ENV_REACH, v[P_F1_ENV]);
+    v[P_F2_ENV] = swtd_reach_upgrade(&ENV_REACH, v[P_F2_ENV]);
 }
 
 /* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (Kirre Wall pad, Hollow Brass poly, Velvet Ladder Bass bass) -
