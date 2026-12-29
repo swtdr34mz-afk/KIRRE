@@ -1,0 +1,14 @@
+{
+  "swtdCard": 1,
+  "plugin": "KIRRE",
+  "shelf": "SYNTH",
+  "kind": "synth",
+  "tile": { "code": "KIR", "name": "KIRRE", "body": "#1b1d22", "accent": "#ff9500" },
+  "pitch": "mpe",
+  "beat": false,
+  "tip": {
+    "roles": ["pad", "lead"],
+    "genres": ["techno"],
+    "text": "KIRRE for big modern wavetable pads."
+  }
+}
