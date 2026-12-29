@@ -455,5 +455,24 @@ int main(int argc, char **argv)
         if (!(d_again < 1e-6)) { printf("FAIL: VCM: the same voice sounded different the second time\n"); fails++; }
         free(a); free(b); free(c); free(rr);
     }
+    /* a note-off on another channel than the note-on, a note begun on two channels: no note rings on; with MPE the same
+     * key on two channels stays two notes */
+    {
+        static float cl[256], cr[256];
+        for (int t = 0; t < 4; t++) {
+            kr_t *w = kr_new(SR); load(w, 0);
+            kr_note_on_ch(w, t == 0 ? 5 : t == 3 ? 2 : 1, 60, 0.8f);
+            if (t == 1 || t == 3) kr_note_on_ch(w, t == 3 ? 3 : 2, 60, 0.8f);
+            for (int i = 0; i < 100; i++) kr_render(w, cl, cr, 256);
+            kr_note_off_any(w, t == 3 ? 3 : t == 2 ? 7 : 1, 60, t >= 2);
+            for (int i = 0; i < 4000; i++) kr_render(w, cl, cr, 256);
+            const int left = kr_active(w), okc = t == 3 ? left > 0 : left == 0;
+            char what[120];
+            snprintf(what, sizeof what, "note-off on another channel, case %d: %d voices left", t, left);
+            printf("  %s\n", what);
+            if (!okc) { printf("FAIL: %s\n", what); fails++; }
+            kr_free(w);
+        }
+    }
     return fails ? 1 : 0;
 }
