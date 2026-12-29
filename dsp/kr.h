@@ -144,6 +144,7 @@ void kr_note_on(kr_t *u, int note, float vel);     /* vel 0..1 (channel 1) */
 void kr_note_off(kr_t *u, int note);
 void kr_note_on_ch(kr_t *u, int ch, int note, float vel);
 void kr_note_off_ch(kr_t *u, int ch, int note);
+void kr_note_off_any(kr_t *u, int ch, int note, int mpe);   /* a host's note-off: finds the key, whatever its channel */
 void kr_pressure(kr_t *u, float v);                /* channel aftertouch 0..1 */
 void kr_bend(kr_t *u, float v);                    /* -1..1 (the patch's bend range) */
 void kr_modwheel(kr_t *u, float v);
